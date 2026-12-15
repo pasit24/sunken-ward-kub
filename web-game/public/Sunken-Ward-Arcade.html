@@ -5093,5 +5093,128 @@ if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
   syncUI();
 })();
 </script>
+<!-- TACTICAL COMBAT & BOSS WAVE ENGINE -->
+<style>
+  #combat-telegraph {
+    display: none; position: fixed; bottom: 95px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; padding: 10px 22px; border-radius: 10px;
+    background: rgba(127, 29, 29, 0.92); border: 2px solid #f43f5e;
+    color: #fff; font-family: 'Segoe UI', sans-serif; font-weight: 800; font-size: 14px;
+    box-shadow: 0 0 25px rgba(244, 63, 94, 0.75); animation: pulseWarn 0.35s infinite alternate;
+  }
+  @keyframes pulseWarn { from { transform: translateX(-50%) scale(0.97); } to { transform: translateX(-50%) scale(1.04); } }
+  #wave-banner {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 9998; padding: 6px 18px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid #fbbf24;
+    color: #fde68a; font-family: 'Segoe UI', sans-serif; font-size: 12px; font-weight: 700;
+  }
+</style>
+
+<div id="wave-banner">🏰 WAVE <span id="w-num">1</span>/3 | 🎯 จุดอ่อนศัตรู: <span id="w-weak" style="color:#f59e0b;">[1. Cleaver เกราะหนัก]</span> | กด <b>SPACE</b> เพื่อ Dash หลบ</div>
+<div id="combat-telegraph">⚠️ ศัตรูกำลังฟาดสวนกลับ! กด [SPACE] เพื่อหลบหลีก!</div>
+
+<script>
+(function() {
+  let wave = 1;
+  let waveKills = 0;
+  const waveTargets = [5, 8, 1]; // Wave 1: 5 ตัว, Wave 2: 8 ตัว, Wave 3: บอส 1 ตัว
+  let enemyWeakness = 0; // 0 = Cleaver(ทอง), 1 = Glaive(เขียว), 2 = Runeblade(ฟ้า)
+  let isDashing = false;
+  let dashCooldown = false;
+  let enemyCharging = false;
+
+  const weakLabels = [
+    { txt: '[1. Cleaver เกราะหนัก]', color: '#f59e0b' },
+    { txt: '[2. Glaive ฝูงว่องไว]', color: '#10b981' },
+    { txt: '[3. Runeblade เกราะเวท]', color: '#38bdf8' }
+  ];
+
+  function updateWaveUI() {
+    const numEl = document.getElementById('w-num');
+    const weakEl = document.getElementById('w-weak');
+    if (numEl) numEl.textContent = wave === 3 ? 'BOSS' : wave;
+    if (weakEl) {
+      weakEl.textContent = weakLabels[enemyWeakness].txt;
+      weakEl.style.color = weakLabels[enemyWeakness].color;
+    }
+  }
+
+  // ระบบ Dash หลบ (กด Spacebar) พร้อมสถานะอมตะชั่วคราว
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !dashCooldown) {
+      isDashing = true;
+      dashCooldown = true;
+      const warn = document.getElementById('combat-telegraph');
+      if (enemyCharging && warn) {
+        warn.textContent = '⚡ PERFECT DODGE! สวนกลับคริติคอล x2!';
+        warn.style.background = 'rgba(6, 95, 70, 0.95)';
+        warn.style.borderColor = '#34d399';
+      }
+      setTimeout(() => { isDashing = false; }, 550);
+      setTimeout(() => { dashCooldown = false; }, 1200);
+    }
+  });
+
+  // ศัตรูชาร์จโจมตีสวนกลับทุก 4.5 วินาที (บังคับให้ผู้เล่นดูจังหวะและกด Space หลบ)
+  setInterval(() => {
+    const hud = document.getElementById('m1-hud-panel');
+    if (!hud) return;
+    enemyCharging = true;
+    const warn = document.getElementById('combat-telegraph');
+    if (warn) {
+      warn.textContent = '⚠️ ศัตรูกำลังฟาดสวนกลับ! กด [SPACE] เพื่อหลบหลีก!';
+      warn.style.background = 'rgba(127, 29, 29, 0.92)';
+      warn.style.borderColor = '#f43f5e';
+      warn.style.display = 'block';
+    }
+
+    setTimeout(() => {
+      if (!isDashing) {
+        // โดนโจมตีลด HP จริง!
+        const hpTxt = document.getElementById('m1-hp-txt');
+        const hpBar = document.getElementById('m1-hp-bar');
+        if (hpTxt && hpBar) {
+          const parts = hpTxt.textContent.split('/').map(s => parseInt(s.trim(), 10));
+          const dmg = wave === 3 ? 28 : 15;
+          const nextHp = Math.max(0, parts[0] - dmg);
+          hpTxt.textContent = `${nextHp} / ${parts[1]}`;
+          hpBar.style.width = `${(nextHp / parts[1]) * 100}%`;
+          if (nextHp === 0) {
+            alert('💀 คุณพ่ายแพ้ในดันเจี้ยน! (กดตกลงเพื่อฟื้นคืนชีพเริ่ม Wave ใหม่)');
+            hpTxt.textContent = `${parts[1]} / ${parts[1]}`;
+            hpBar.style.width = '100%';
+            wave = 1; waveKills = 0; updateWaveUI();
+          }
+        }
+      }
+      enemyCharging = false;
+      if (warn) warn.style.display = 'none';
+    }, 1100);
+  }, 4800);
+
+  // เช็กความสอดคล้องของดาบที่เลือกกับจุดอ่อนศัตรูทุกครั้งที่ฟัน
+  window.addEventListener('mousedown', (e) => {
+    if (e.target && (e.target.closest('#m1-hud-panel') || e.target.closest('#m2-modal-overlay') || e.target.tagName === 'BUTTON')) return;
+    const activeBtn = document.querySelector('.m1-wbtn.active');
+    const currentWeapon = activeBtn ? parseInt(activeBtn.id.replace('wbtn-', ''), 10) : 0;
+
+    if (currentWeapon === enemyWeakness) {
+      waveKills++;
+      if (waveKills >= waveTargets[wave - 1]) {
+        waveKills = 0;
+        wave = wave < 3 ? wave + 1 : 1;
+        enemyWeakness = Math.floor(Math.random() * 3);
+        if (window.__m2OpenDraft) window.__m2OpenDraft();
+      } else if (Math.random() < 0.45) {
+        enemyWeakness = Math.floor(Math.random() * 3);
+      }
+      updateWaveUI();
+    }
+  });
+
+  updateWaveUI();
+})();
+</script>
 </body>
 </html>
