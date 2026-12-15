@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPublicClient, http, encodeFunctionData, parseAbi, parseUnits, formatEther } from 'viem';
+import { encodeFunctionData, parseAbi, parseUnits, formatEther } from 'viem';
 import { Connection, PublicKey, Transaction, SystemProgram } from '@solana/web3.js';
 import { Wallet, ExternalLink, Flame, Shield, Coins, RefreshCw, Maximize2 } from 'lucide-react';
 
 const SUNKEN_WARD_CONTRACT = '0xB6210E4BB411635f9bfE446C623098C1dE3A6FB2' as `0x${string}`;
 const USDT_KUB_ADDRESS = '0x7d984C24d2499D840eB3b7016077164e15E5faA6' as `0x${string}`;
-const RPC_URL = 'https://rpc-testnet.bitkubchain.io';
 
 const SUNKEN_WARD_ABI = parseAbi([
   'function recordDungeonRun(uint256 floor, uint256 score) external',
@@ -16,8 +15,6 @@ const SUNKEN_WARD_ABI = parseAbi([
   'function totalRuns() view returns (uint256)',
 ]);
 
-const kubPublicClient = createPublicClient({ transport: http(RPC_URL) });
-
 export default function App() {
   const [kubAddress, setKubAddress] = useState('');
   const [kubBalance, setKubBalance] = useState('0.00');
@@ -27,6 +24,48 @@ export default function App() {
   const [totalChainRuns, setTotalChainRuns] = useState(0);
   const [liveScore, setLiveScore] = useState(0);
   const [liveFloor, setLiveFloor] = useState(1);
+  const [statusMsg, setStatusMsg] = useState('พร้อมเล่น Sunken Ward Arcade + KUB Chain Testnet');
+  const [kubTxHash, setKubTxHash] = useState('');
+  const [usdtTxHash, setUsdtTxHash] = useState('');
+  const [solanaTxSig, setSolanaTxSig] = useState('');
+  const [loadingTx, setLoadingTx] = useState(false);
+
+  const refreshOnChainStats = useCallback(async (addr?: string) => {
+    const eth = (window as any).ethereum;
+    const target = (addr || kubAddress) as `0x${string}`;
+    if (!eth) return;
+
+    try {
+      const runsData = encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'totalRuns' });
+      const runsHex = await eth.request({ method: 'eth_call', params: [{ to: SUNKEN_WARD_CONTRACT, data: runsData }, 'latest'] });
+      if (runsHex && runsHex !== '0x') {
+        setTotalChainRuns(Number(BigInt(runsHex)));
+      }
+
+      if (!target) return;
+
+      const balHex = await eth.request({ method: 'eth_getBalance', params: [target, 'latest'] });
+      if (balHex) {
+        setKubBalance(Number(formatEther(BigInt(balHex))).toFixed(3));
+      }
+
+      const callRead = async (fnName: 'balanceOf' | 'bestFloor' | 'bestScore') => {
+        const data = encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: fnName, args: [target] });
+        const resHex = await eth.request({ method: 'eth_call', params: [{ to: SUNKEN_WARD_CONTRACT, data }, 'latest'] });
+        return resHex && resHex !== '0x' ? BigInt(resHex) : 0n;
+      };
+
+      const [swardBal, bFloor, bScore] = await Promise.all([
+        callRead('balanceOf'),
+        callRead('bestFloor'),
+        callRead('bestScore'),
+      ]);
+
+      setSwardBalance(Number(formatEther(swardBal)).toFixed(0));
+      setOnChainBestFloor(Number(bFloor));
+      setOnChainBestScore(Number(bScore));
+    } catch {}
+  }, [kubAddress]);
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -38,54 +77,31 @@ export default function App() {
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, []);
-  const [statusMsg, setStatusMsg] = useState('พร้อมเล่น Sunken Ward Arcade + KUB Chain Testnet');
-  const [kubTxHash, setKubTxHash] = useState('');
-  const [usdtTxHash, setUsdtTxHash] = useState('');
-  const [solanaTxSig, setSolanaTxSig] = useState('');
-  const [loadingTx, setLoadingTx] = useState(false);
-
-  const refreshOnChainStats = useCallback(async (addr?: string) => {
-    try {
-      const runs = await kubPublicClient.readContract({
-        address: SUNKEN_WARD_CONTRACT,
-        abi: SUNKEN_WARD_ABI,
-        functionName: 'totalRuns',
-      });
-      setTotalChainRuns(Number(runs));
-
-      const target = (addr || kubAddress) as `0x${string}`;
-      if (!target) return;
-
-      const [nativeBal, swardBal, bFloor, bScore] = await Promise.all([
-        kubPublicClient.getBalance({ address: target }),
-        kubPublicClient.readContract({ address: SUNKEN_WARD_CONTRACT, abi: SUNKEN_WARD_ABI, functionName: 'balanceOf', args: [target] }),
-        kubPublicClient.readContract({ address: SUNKEN_WARD_CONTRACT, abi: SUNKEN_WARD_ABI, functionName: 'bestFloor', args: [target] }),
-        kubPublicClient.readContract({ address: SUNKEN_WARD_CONTRACT, abi: SUNKEN_WARD_ABI, functionName: 'bestScore', args: [target] }),
-      ]);
-
-      setKubBalance(Number(formatEther(nativeBal)).toFixed(3));
-      setSwardBalance(Number(formatEther(swardBal)).toFixed(0));
-      setOnChainBestFloor(Number(bFloor));
-      setOnChainBestScore(Number(bScore));
-    } catch {}
-  }, [kubAddress]);
 
   useEffect(() => {
-    refreshOnChainStats();
-    const timer = setInterval(() => {
-      if (kubAddress) refreshOnChainStats(kubAddress);
-    }, 5000);
+    const eth = (window as any).ethereum;
+    if (eth) {
+      eth.request({ method: 'eth_accounts' }).then((accs: string[]) => {
+        if (accs && accs.length > 0) {
+          setKubAddress(accs[0]);
+          refreshOnChainStats(accs[0]);
+        }
+      }).catch(() => {});
+    }
+  }, [refreshOnChainStats]);
+
+  useEffect(() => {
+    if (!kubAddress) return;
+    refreshOnChainStats(kubAddress);
+    const timer = setInterval(() => refreshOnChainStats(kubAddress), 4000);
     return () => clearInterval(timer);
-  }, [refreshOnChainStats, kubAddress]);
+  }, [kubAddress, refreshOnChainStats]);
 
   const connectKubWallet = async () => {
     const eth = (window as any).ethereum;
-    if (!eth) return alert('กรุณาเปิดผ่านเบราว์เซอร์ที่มี MetaMask / KUB Wallet');
+    if (!eth) return alert('กรุณาเปิดผ่านเบราว์เซอร์ที่มี MetaMask');
     try {
-      let accounts: string[] = await eth.request({ method: 'eth_accounts' });
-      if (!accounts || accounts.length === 0) {
-        accounts = await eth.request({ method: 'eth_requestAccounts' });
-      }
+      const accounts: string[] = await eth.request({ method: 'eth_requestAccounts' });
       try {
         await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x6545' }] });
       } catch (err: any) {
@@ -131,9 +147,8 @@ export default function App() {
       setStatusMsg(mode === 'SAVE_SCORE'
         ? '⛓️ บันทึกสถิติขึ้น KUB Smart Contract & รับเหรียญ $SWARD สำเร็จ!'
         : '🎲 เปิดหีบสุ่มอาวุธ Durian Entropy บน KUB Smart Contract สำเร็จ!');
-      kubPublicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` }).then(() => {
-        refreshOnChainStats(kubAddress);
-      }).catch(() => refreshOnChainStats(kubAddress));
+      setTimeout(() => refreshOnChainStats(kubAddress), 3500);
+      setTimeout(() => refreshOnChainStats(kubAddress), 7000);
     } catch (e: any) {
       setStatusMsg(`KUB Tx: ${e.message}`);
     } finally {
@@ -157,6 +172,7 @@ export default function App() {
       });
       setUsdtTxHash(txHash);
       setStatusMsg('💵 ปลดล็อก Relic 2x ด้วย USDT สำเร็จ! (+250 Bonus Pts)');
+      setTimeout(() => refreshOnChainStats(kubAddress), 4000);
     } catch (e: any) {
       setStatusMsg(`USDT Tx: ${e.message}`);
     } finally {
@@ -193,7 +209,6 @@ export default function App() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: '#070a12', color: '#f1f5f9', fontFamily: 'monospace', overflow: 'hidden' }}>
-      {/* TOP KUB WEB3 CONTROL BAR */}
       <div style={{ background: '#0f172a', borderBottom: '1px solid #1e293b', padding: '8px 14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', zIndex: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontWeight: 900, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.95rem' }}>
@@ -208,7 +223,6 @@ export default function App() {
           </button>
         </div>
 
-        {/* WEB3 ACTION BUTTONS */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
           <button onClick={() => callContractAction('SAVE_SCORE')} disabled={loadingTx} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Coins size={13} /> บันทึก & รับ $SWARD
@@ -240,7 +254,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* STATUS & TX BAR */}
       <div style={{ background: '#090d16', borderBottom: '1px solid #1e293b', padding: '4px 14px', fontSize: '0.74rem', color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <span>{statusMsg}</span>
         <div style={{ display: 'flex', gap: '12px' }}>
@@ -262,7 +275,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* FULL GAME CANVAS FROM TEAMMATE (Sunken-Ward-Arcade.html) */}
       <iframe
         src="/Sunken-Ward-Arcade.html"
         title="Sunken Ward Arcade Game"
