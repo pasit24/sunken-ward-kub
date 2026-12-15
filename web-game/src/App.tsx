@@ -72,7 +72,11 @@ export default function App() {
 
   useEffect(() => {
     refreshOnChainStats();
-  }, [refreshOnChainStats]);
+    const timer = setInterval(() => {
+      if (kubAddress) refreshOnChainStats(kubAddress);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [refreshOnChainStats, kubAddress]);
 
   const connectKubWallet = async () => {
     const eth = (window as any).ethereum;
@@ -127,7 +131,9 @@ export default function App() {
       setStatusMsg(mode === 'SAVE_SCORE'
         ? '⛓️ บันทึกสถิติขึ้น KUB Smart Contract & รับเหรียญ $SWARD สำเร็จ!'
         : '🎲 เปิดหีบสุ่มอาวุธ Durian Entropy บน KUB Smart Contract สำเร็จ!');
-      setTimeout(() => refreshOnChainStats(kubAddress), 4000);
+      kubPublicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` }).then(() => {
+        refreshOnChainStats(kubAddress);
+      }).catch(() => refreshOnChainStats(kubAddress));
     } catch (e: any) {
       setStatusMsg(`KUB Tx: ${e.message}`);
     } finally {
