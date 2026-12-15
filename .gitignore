@@ -5,3 +5,5 @@ cache/
 artifacts/
 old-unity-game/
 .vercel
+
+/server/.data/
