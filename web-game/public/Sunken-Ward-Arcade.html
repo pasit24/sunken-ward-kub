@@ -4715,5 +4715,100 @@ if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
   }, 150);
 })();
 </script>
+<!-- REAL 3D GLB MODEL LOADER FROM OFFICIAL THREE.JS CDN -->
+<script>
+(function() {
+  const glbReplaced = new WeakSet();
+  const mixers = [];
+  let cachedSoldierGltf = null;
+  let loaderReady = false;
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  const initInterval = setInterval(async () => {
+    const T = window.THREE;
+    if (!T) return;
+    clearInterval(initInterval);
+
+    try {
+      // โหลด GLTFLoader เวอร์ชันเดียวกับ Three.js ในเกม
+      const rev = T.REVISION || '128';
+      await loadScript(`https://cdn.jsdelivr.net/npm/three@0.${rev}.0/examples/js/loaders/GLTFLoader.js`);
+      if (!T.GLTFLoader) return;
+
+      const loader = new T.GLTFLoader();
+      loader.setCrossOrigin('anonymous');
+      loader.load(
+        'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb',
+        (gltf) => {
+          cachedSoldierGltf = gltf;
+          loaderReady = true;
+        }
+      );
+    } catch (e) {}
+
+    const origRender = T.WebGLRenderer.prototype.render;
+    let lastTime = performance.now();
+
+    T.WebGLRenderer.prototype.render = function(scene, camera) {
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      mixers.forEach((m) => m.update(dt));
+
+      if (scene && loaderReady && cachedSoldierGltf) {
+        scene.traverse((grp) => {
+          if (grp.isGroup && !glbReplaced.has(grp) && !grp._isCustomPart && grp !== scene && grp.children.length >= 4 && grp.children.length <= 15) {
+            glbReplaced.add(grp);
+            try {
+              // ซ่อนโมเดลเก่าทั้งหมดในกลุ่มนี้
+              grp.children.forEach((c) => { c.visible = false; });
+
+              // โคลนโมเดล 3D Soldier.glb พร้อมแอนิเมชันจริงมาใส่แทน
+              const model = cachedSoldierGltf.scene.clone(true);
+              model._isCustomPart = true;
+              model.scale.set(1.05, 1.05, 1.05);
+              model.rotation.y = Math.PI;
+              model.traverse((node) => {
+                node._isCustomPart = true;
+                glbReplaced.add(node);
+                if (node.isMesh && node.material) {
+                  node.castShadow = true;
+                  node.receiveShadow = true;
+                  // ย้อมโทนเกราะอัศวิน Dark Fantasy + แสงรูนสีแดง
+                  node.material = node.material.clone();
+                  node.material.color.setHex(0x94a3b8);
+                  node.material.emissive = new T.Color(0x7f1d1d);
+                  node.material.emissiveIntensity = 0.28;
+                }
+              });
+
+              grp.add(model);
+
+              if (cachedSoldierGltf.animations && cachedSoldierGltf.animations.length > 0) {
+                const mixer = new T.AnimationMixer(model);
+                const walkClip = cachedSoldierGltf.animations.find((a) => a.name === 'Walk') || cachedSoldierGltf.animations[0];
+                mixer.clipAction(walkClip).play();
+                mixers.push(mixer);
+              }
+            } catch (e) {}
+          }
+        });
+      }
+
+      return origRender.apply(this, arguments);
+    };
+  }, 200);
+})();
+</script>
 </body>
 </html>
