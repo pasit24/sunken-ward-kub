@@ -196,7 +196,7 @@ export default function App() {
           <a href={`https://testnet.kubscan.com/address/${SUNKEN_WARD_CONTRACT}`} target="_blank" rel="noreferrer" style={{ fontSize: '0.72rem', color: '#94a3b8', textDecoration: 'underline' }}>
             Contract: 0xB621...6FB2
           </a>
-          <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Live: B{liveFloor} ({liveScore} pts) | On-Chain Best: B{onChainBestFloor} ({onChainBestScore})</span>
+          <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Runs: {totalChainRuns} | Live: B{liveFloor} ({liveScore} pts) | Best: B{onChainBestFloor} ({onChainBestScore})</span>
           <button onClick={() => refreshOnChainStats()} style={{ background: '#1e293b', border: 'none', color: '#cbd5e1', padding: '3px 6px', borderRadius: '4px', cursor: 'pointer' }} title="Refresh On-Chain Stats">
             <RefreshCw size={12} />
           </button>
