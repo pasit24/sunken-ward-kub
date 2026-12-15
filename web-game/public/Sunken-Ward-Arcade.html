@@ -4418,7 +4418,138 @@ $html = Get-Content $htmlPath -Raw -Encoding UTF8
 # ลบชั้นเก่าออกก่อน (ถ้ามี) เพื่อใส่ระบบ 3D Graphics Overhaul ตัวเต็มแทน
 if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
   $idx = $html.IndexOf('<!-- AAA VISUAL & COMBAT JUICE LAYER -->')
-  $html = $html.Substring(0, $idx) + "`r`n</body>`r`n</html>"
+  $html = $html.Substring(0, $idx) + "`r`n<!-- AAA 3D WEAPON, MONSTER & TORCH UPGRADE -->
+<script>
+(function() {
+  const upgradedMeshes = new WeakSet();
+  const torches = [];
+  const crystals = [];
+
+  const upgradeInterval = setInterval(() => {
+    const T = window.THREE;
+    if (!T) return;
+
+    const origRender = T.WebGLRenderer.prototype.render;
+    if (origRender._aaaMeshHooked) {
+      clearInterval(upgradeInterval);
+      return;
+    }
+
+    const wrappedRender = function(scene, camera) {
+      if (scene && camera) {
+        // 1. อัปเกรดดาบในมือผู้เล่น (Child meshes ของ Camera)
+        camera.traverse((obj) => {
+          if (obj.isMesh && !upgradedMeshes.has(obj)) {
+            upgradedMeshes.add(obj);
+            try {
+              if (obj.material) {
+                obj.material.metalness = 0.85;
+                obj.material.roughness = 0.2;
+                obj.material.emissive = new T.Color(0x0284c7);
+                obj.material.emissiveIntensity = 0.35;
+                obj.material.needsUpdate = true;
+              }
+              // เพิ่มโกร่งดาบสีทอง (Golden Crossguard) & แกนรูนเรืองแสง
+              const guardGeo = new T.BoxGeometry(0.28, 0.05, 0.09);
+              const guardMat = new T.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.15, emissive: 0xd97706, emissiveIntensity: 0.3 });
+              const guard = new T.Mesh(guardGeo, guardMat);
+              guard.position.set(0, -0.18, 0);
+              obj.add(guard);
+
+              const coreGeo = new T.BoxGeometry(0.03, 0.42, 0.06);
+              const coreMat = new T.MeshBasicMaterial({ color: 0x38bdf8 });
+              const core = new T.Mesh(coreGeo, coreMat);
+              core.position.set(0, 0.06, 0);
+              obj.add(core);
+            } catch (e) {}
+          }
+        });
+
+        // 2. อัปเกรดตัวมอนสเตอร์ (Group ที่มีชิ้นส่วน 4-10 ชิ้น)
+        scene.traverse((grp) => {
+          if (grp.isGroup && !upgradedMeshes.has(grp) && grp !== scene && grp.children.length >= 4 && grp.children.length <= 12) {
+            upgradedMeshes.add(grp);
+            try {
+              // เพิ่มดวงตาเรืองแสงสีแดง + เขาปีศาจ + เกราะไหล่
+              const eyeMat = new T.MeshBasicMaterial({ color: 0xff1e42 });
+              const leftEye = new T.Mesh(new T.BoxGeometry(0.08, 0.06, 0.06), eyeMat);
+              const rightEye = new T.Mesh(new T.BoxGeometry(0.08, 0.06, 0.06), eyeMat);
+              leftEye.position.set(-0.11, 1.48, 0.24);
+              rightEye.position.set(0.11, 1.48, 0.24);
+              grp.add(leftEye, rightEye);
+
+              const hornMat = new T.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.7, roughness: 0.3 });
+              const leftHorn = new T.Mesh(new T.ConeGeometry(0.07, 0.34, 6), hornMat);
+              const rightHorn = new T.Mesh(new T.ConeGeometry(0.07, 0.34, 6), hornMat);
+              leftHorn.position.set(-0.22, 1.82, 0);
+              leftHorn.rotation.z = 0.35;
+              rightHorn.position.set(0.22, 1.82, 0);
+              rightHorn.rotation.z = -0.35;
+              grp.add(leftHorn, rightHorn);
+
+              const pauldronMat = new T.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
+              const lShoulder = new T.Mesh(new T.BoxGeometry(0.26, 0.22, 0.28), pauldronMat);
+              const rShoulder = new T.Mesh(new T.BoxGeometry(0.26, 0.22, 0.28), pauldronMat);
+              lShoulder.position.set(-0.42, 1.18, 0);
+              rShoulder.position.set(0.42, 1.18, 0);
+              grp.add(lShoulder, rShoulder);
+            } catch (e) {}
+          }
+        });
+
+        // 3. สร้างคบเพลิงไฟ + คริสตัลพลังงานลอยหมุนรอบดันเจี้ยน (ครั้งเดียว)
+        if (!scene._aaaPropsAdded) {
+          scene._aaaPropsAdded = true;
+          try {
+            const torchCoords = [[-6, 2.6, -6], [6, 2.6, -6], [-6, 2.6, 6], [6, 2.6, 6]];
+            torchCoords.forEach(([x, y, z]) => {
+              const flame = new T.Mesh(
+                new T.OctahedronGeometry(0.18, 0),
+                new T.MeshBasicMaterial({ color: 0xff9e00 })
+              );
+              flame.position.set(x, y, z);
+              const light = new T.PointLight(0xf97316, 1.6, 12);
+              light.position.set(x, y + 0.2, z);
+              scene.add(flame, light);
+              torches.push({ flame, light, baseI: 1.6, phase: Math.random() * 6 });
+            });
+
+            const crystalCoords = [[-3.5, 1.3, -4], [3.5, 1.3, -4]];
+            crystalCoords.forEach(([x, y, z]) => {
+              const cry = new T.Mesh(
+                new T.OctahedronGeometry(0.26, 0),
+                new T.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8, metalness: 0.9, roughness: 0.1 })
+              );
+              cry.position.set(x, y, z);
+              scene.add(cry);
+              crystals.push(cry);
+            });
+          } catch (e) {}
+        }
+
+        // แอนิเมชันไฟคบเพลิงกระพริบ + คริสตัลลอยหมุน
+        const t = performance.now() * 0.004;
+        torches.forEach((tc) => {
+          const flicker = Math.sin(t * 2.5 + tc.phase) * 0.25 + Math.cos(t * 4.1) * 0.15;
+          tc.light.intensity = tc.baseI + flicker;
+          tc.flame.rotation.y += 0.05;
+          tc.flame.scale.setScalar(1 + flicker * 0.2);
+        });
+        crystals.forEach((c, idx) => {
+          c.rotation.y += 0.025;
+          c.position.y = 1.3 + Math.sin(t * 0.8 + idx) * 0.18;
+        });
+      }
+      return origRender.apply(this, arguments);
+    };
+
+    wrappedRender._aaaMeshHooked = true;
+    T.WebGLRenderer.prototype.render = wrappedRender;
+    clearInterval(upgradeInterval);
+  }, 150);
+})();
+</script>
+</body>`r`n</html>"
 }
 
 $aaa3dOverhaul = @'
@@ -4693,6 +4824,137 @@ $aaa3dOverhaul = @'
     if (e.code === 'KeyQ') triggerCombatJuice(true);
     if (e.code === 'Space') playSfx('dash');
   });
+})();
+</script>
+<!-- AAA 3D WEAPON, MONSTER & TORCH UPGRADE -->
+<script>
+(function() {
+  const upgradedMeshes = new WeakSet();
+  const torches = [];
+  const crystals = [];
+
+  const upgradeInterval = setInterval(() => {
+    const T = window.THREE;
+    if (!T) return;
+
+    const origRender = T.WebGLRenderer.prototype.render;
+    if (origRender._aaaMeshHooked) {
+      clearInterval(upgradeInterval);
+      return;
+    }
+
+    const wrappedRender = function(scene, camera) {
+      if (scene && camera) {
+        // 1. อัปเกรดดาบในมือผู้เล่น (Child meshes ของ Camera)
+        camera.traverse((obj) => {
+          if (obj.isMesh && !upgradedMeshes.has(obj)) {
+            upgradedMeshes.add(obj);
+            try {
+              if (obj.material) {
+                obj.material.metalness = 0.85;
+                obj.material.roughness = 0.2;
+                obj.material.emissive = new T.Color(0x0284c7);
+                obj.material.emissiveIntensity = 0.35;
+                obj.material.needsUpdate = true;
+              }
+              // เพิ่มโกร่งดาบสีทอง (Golden Crossguard) & แกนรูนเรืองแสง
+              const guardGeo = new T.BoxGeometry(0.28, 0.05, 0.09);
+              const guardMat = new T.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.15, emissive: 0xd97706, emissiveIntensity: 0.3 });
+              const guard = new T.Mesh(guardGeo, guardMat);
+              guard.position.set(0, -0.18, 0);
+              obj.add(guard);
+
+              const coreGeo = new T.BoxGeometry(0.03, 0.42, 0.06);
+              const coreMat = new T.MeshBasicMaterial({ color: 0x38bdf8 });
+              const core = new T.Mesh(coreGeo, coreMat);
+              core.position.set(0, 0.06, 0);
+              obj.add(core);
+            } catch (e) {}
+          }
+        });
+
+        // 2. อัปเกรดตัวมอนสเตอร์ (Group ที่มีชิ้นส่วน 4-10 ชิ้น)
+        scene.traverse((grp) => {
+          if (grp.isGroup && !upgradedMeshes.has(grp) && grp !== scene && grp.children.length >= 4 && grp.children.length <= 12) {
+            upgradedMeshes.add(grp);
+            try {
+              // เพิ่มดวงตาเรืองแสงสีแดง + เขาปีศาจ + เกราะไหล่
+              const eyeMat = new T.MeshBasicMaterial({ color: 0xff1e42 });
+              const leftEye = new T.Mesh(new T.BoxGeometry(0.08, 0.06, 0.06), eyeMat);
+              const rightEye = new T.Mesh(new T.BoxGeometry(0.08, 0.06, 0.06), eyeMat);
+              leftEye.position.set(-0.11, 1.48, 0.24);
+              rightEye.position.set(0.11, 1.48, 0.24);
+              grp.add(leftEye, rightEye);
+
+              const hornMat = new T.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.7, roughness: 0.3 });
+              const leftHorn = new T.Mesh(new T.ConeGeometry(0.07, 0.34, 6), hornMat);
+              const rightHorn = new T.Mesh(new T.ConeGeometry(0.07, 0.34, 6), hornMat);
+              leftHorn.position.set(-0.22, 1.82, 0);
+              leftHorn.rotation.z = 0.35;
+              rightHorn.position.set(0.22, 1.82, 0);
+              rightHorn.rotation.z = -0.35;
+              grp.add(leftHorn, rightHorn);
+
+              const pauldronMat = new T.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
+              const lShoulder = new T.Mesh(new T.BoxGeometry(0.26, 0.22, 0.28), pauldronMat);
+              const rShoulder = new T.Mesh(new T.BoxGeometry(0.26, 0.22, 0.28), pauldronMat);
+              lShoulder.position.set(-0.42, 1.18, 0);
+              rShoulder.position.set(0.42, 1.18, 0);
+              grp.add(lShoulder, rShoulder);
+            } catch (e) {}
+          }
+        });
+
+        // 3. สร้างคบเพลิงไฟ + คริสตัลพลังงานลอยหมุนรอบดันเจี้ยน (ครั้งเดียว)
+        if (!scene._aaaPropsAdded) {
+          scene._aaaPropsAdded = true;
+          try {
+            const torchCoords = [[-6, 2.6, -6], [6, 2.6, -6], [-6, 2.6, 6], [6, 2.6, 6]];
+            torchCoords.forEach(([x, y, z]) => {
+              const flame = new T.Mesh(
+                new T.OctahedronGeometry(0.18, 0),
+                new T.MeshBasicMaterial({ color: 0xff9e00 })
+              );
+              flame.position.set(x, y, z);
+              const light = new T.PointLight(0xf97316, 1.6, 12);
+              light.position.set(x, y + 0.2, z);
+              scene.add(flame, light);
+              torches.push({ flame, light, baseI: 1.6, phase: Math.random() * 6 });
+            });
+
+            const crystalCoords = [[-3.5, 1.3, -4], [3.5, 1.3, -4]];
+            crystalCoords.forEach(([x, y, z]) => {
+              const cry = new T.Mesh(
+                new T.OctahedronGeometry(0.26, 0),
+                new T.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8, metalness: 0.9, roughness: 0.1 })
+              );
+              cry.position.set(x, y, z);
+              scene.add(cry);
+              crystals.push(cry);
+            });
+          } catch (e) {}
+        }
+
+        // แอนิเมชันไฟคบเพลิงกระพริบ + คริสตัลลอยหมุน
+        const t = performance.now() * 0.004;
+        torches.forEach((tc) => {
+          const flicker = Math.sin(t * 2.5 + tc.phase) * 0.25 + Math.cos(t * 4.1) * 0.15;
+          tc.light.intensity = tc.baseI + flicker;
+          tc.flame.rotation.y += 0.05;
+          tc.flame.scale.setScalar(1 + flicker * 0.2);
+        });
+        crystals.forEach((c, idx) => {
+          c.rotation.y += 0.025;
+          c.position.y = 1.3 + Math.sin(t * 0.8 + idx) * 0.18;
+        });
+      }
+      return origRender.apply(this, arguments);
+    };
+
+    wrappedRender._aaaMeshHooked = true;
+    T.WebGLRenderer.prototype.render = wrappedRender;
+    clearInterval(upgradeInterval);
+  }, 150);
 })();
 </script>
 </body>
