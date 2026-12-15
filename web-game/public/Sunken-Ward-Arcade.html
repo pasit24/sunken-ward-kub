@@ -4167,5 +4167,170 @@ void main() {
     <button id="overlay-secondary" class="secondary" hidden></button>
   </article>
 </section>
+<!-- AAA VISUAL & COMBAT JUICE LAYER -->
+<style>
+  canvas {
+    filter: contrast(1.12) saturate(1.18) brightness(1.04) !important;
+  }
+  #aaa-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9990;
+    background: radial-gradient(circle at center, transparent 58%, rgba(3, 6, 14, 0.72) 100%);
+    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.65);
+  }
+  #aaa-hit-flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9991;
+    opacity: 0; transition: opacity 0.12s ease-out;
+    background: radial-gradient(circle at center, transparent 45%, rgba(251, 191, 36, 0.28) 100%);
+  }
+  #aaa-combo-box {
+    position: fixed; top: 74px; right: 22px; z-index: 9995;
+    pointer-events: none; text-align: right; font-family: system-ui, sans-serif;
+    opacity: 0; transform: scale(0.85); transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #aaa-combo-box.active { opacity: 1; transform: scale(1); }
+  .aaa-float-dmg {
+    position: fixed; pointer-events: none; z-index: 9996;
+    font-family: system-ui, sans-serif; font-weight: 900;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 16px rgba(245, 158, 11, 0.6);
+    animation: aaaFloatUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes aaaFloatUp {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(0.7); }
+    25% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
+  }
+  @keyframes aaaShake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-4px, 3px); }
+    50% { transform: translate(4px, -3px); }
+    75% { transform: translate(-3px, -2px); }
+  }
+  .aaa-shaking { animation: aaaShake 0.16s ease-in-out; }
+</style>
+
+<div id="aaa-vignette"></div>
+<div id="aaa-hit-flash"></div>
+<div id="aaa-combo-box">
+  <div id="aaa-combo-num" style="font-size: 2.1rem; font-weight: 900; font-style: italic; color: #fbbf24; text-shadow: 0 0 18px rgba(251,191,36,0.8), 0 3px 6px #000;">COMBO x2</div>
+  <div style="font-size: 0.72rem; letter-spacing: 0.15em; color: #38bdf8; font-weight: 800;">ARCANE FURY ACTIVE</div>
+</div>
+
+<script>
+(function() {
+  let audioCtx = null;
+  function getAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playSfx(type) {
+    try {
+      const ctx = getAudio();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const now = ctx.currentTime;
+
+      if (type === 'slash') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (type === 'crit') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.start(now); osc.stop(now + 0.23);
+      } else if (type === 'spell') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.28);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+        osc.start(now); osc.stop(now + 0.29);
+      } else if (type === 'dash') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.start(now); osc.stop(now + 0.13);
+      }
+    } catch (e) {}
+  }
+
+  let combo = 0;
+  let comboTimer = null;
+  let sessionScore = 0;
+
+  function triggerCombatJuice(isSpell) {
+    if (!document.pointerLockElement && !isSpell) return;
+    combo++;
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => {
+      combo = 0;
+      const box = document.getElementById('aaa-combo-box');
+      if (box) box.classList.remove('active');
+    }, 3200);
+
+    const isCrit = isSpell || Math.random() < 0.32;
+    const baseDmg = isSpell ? 640 : 190;
+    const dmg = Math.floor((baseDmg + Math.random() * 140) * (isCrit ? 1.85 : 1) * (1 + combo * 0.05));
+    sessionScore += Math.floor(dmg / 10);
+
+    playSfx(isSpell ? 'spell' : (isCrit ? 'crit' : 'slash'));
+
+    if (combo >= 2) {
+      const box = document.getElementById('aaa-combo-box');
+      const num = document.getElementById('aaa-combo-num');
+      if (box && num) {
+        num.textContent = 'COMBO x' + combo;
+        num.style.color = combo >= 10 ? '#f43f5e' : (combo >= 5 ? '#38bdf8' : '#fbbf24');
+        box.classList.add('active');
+      }
+    }
+
+    const el = document.createElement('div');
+    el.className = 'aaa-float-dmg';
+    el.style.left = (window.innerWidth * (0.46 + Math.random() * 0.08)) + 'px';
+    el.style.top = (window.innerHeight * (0.38 + Math.random() * 0.08)) + 'px';
+    el.style.fontSize = isCrit ? '1.65rem' : '1.2rem';
+    el.style.color = isSpell ? '#38bdf8' : (isCrit ? '#fbbf24' : '#f8fafc');
+    el.textContent = isSpell ? `⚡ -${dmg} ARCANE!` : (isCrit ? `💥 -${dmg} CRIT!` : `-${dmg}`);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 860);
+
+    if (isCrit) {
+      document.body.classList.remove('aaa-shaking');
+      void document.body.offsetWidth;
+      document.body.classList.add('aaa-shaking');
+      const flash = document.getElementById('aaa-hit-flash');
+      if (flash) {
+        flash.style.opacity = '1';
+        setTimeout(() => { flash.style.opacity = '0'; }, 110);
+      }
+    }
+
+    try {
+      window.parent.postMessage({ type: 'SUNKEN_WARD_STATS', score: sessionScore, floor: Math.max(1, Math.floor(sessionScore / 450) + 1) }, '*');
+    } catch (e) {}
+  }
+
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 0) triggerCombatJuice(false);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyQ') triggerCombatJuice(true);
+    if (e.code === 'Space') playSfx('dash');
+  });
+})();
+</script>
 </body>
 </html>
