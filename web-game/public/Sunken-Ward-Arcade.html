@@ -4767,7 +4767,7 @@ if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
 
       if (scene && loaderReady && cachedSoldierGltf) {
         scene.traverse((grp) => {
-          if (grp.isGroup && !glbReplaced.has(grp) && !grp._isCustomPart && grp !== scene && grp.children.length >= 4 && grp.children.length <= 15) {
+          if (grp.isGroup && !glbReplaced.has(grp) && !grp._isCustomPart && grp !== scene && grp.children.length >= 5 && grp.children.length <= 12 && grp.position.y >= 0 && grp.position.y < 3) {
             glbReplaced.add(grp);
             try {
               // ซ่อนโมเดลเก่าทั้งหมดในกลุ่มนี้
@@ -4965,8 +4965,20 @@ if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
     setTimeout(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })), 60);
   }, 650);
 
-  // เก็บ XP & Durian ทุกครั้งที่ผู้เล่นฟันในฉาก
-  window.addEventListener('mousedown', () => {
+  // ป้องกันคลิกปุ่ม HUD แล้วได้ XP + สลับสีดาบตามชนิดอาวุธ 3 แบบ
+  window.__activeWeaponColor = 0x38bdf8;
+  const origSelect = window.__m1SelectWeapon;
+  window.__m1SelectWeapon = function(idx) {
+    origSelect(idx);
+    const colors = [0xf59e0b, 0x10b981, 0x38bdf8]; // 1.Cleaver(ทอง) 2.Glaive(มรกต) 3.Runeblade(ฟ้า)
+    window.__activeWeaponColor = colors[idx] || 0x38bdf8;
+    if (window.__runeCoreMat) {
+      window.__runeCoreMat.color.setHex(window.__activeWeaponColor);
+    }
+  };
+
+  window.addEventListener('mousedown', (e) => {
+    if (e.target && (e.target.closest('#m1-hud-panel') || e.target.closest('#m2-modal-overlay') || e.target.tagName === 'BUTTON')) return;
     if (!state.cdReady) return;
     state.cdReady = false;
     const cdEl = document.getElementById('m1-cd-txt');
