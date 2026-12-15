@@ -35,36 +35,38 @@ export default function App() {
     const target = (addr || kubAddress) as `0x${string}`;
     if (!eth) return;
 
+    if (target) {
+      try {
+        const balHex = await eth.request({ method: 'eth_getBalance', params: [target, 'latest'] });
+        if (balHex) setKubBalance(Number(formatEther(BigInt(balHex))).toFixed(3));
+      } catch {}
+    }
+
     try {
       const runsData = encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'totalRuns' });
       const runsHex = await eth.request({ method: 'eth_call', params: [{ to: SUNKEN_WARD_CONTRACT, data: runsData }, 'latest'] });
-      if (runsHex && runsHex !== '0x') {
+      if (runsHex && runsHex !== '0x' && runsHex.length <= 66) {
         setTotalChainRuns(Number(BigInt(runsHex)));
       }
+    } catch {}
 
-      if (!target) return;
-
-      const balHex = await eth.request({ method: 'eth_getBalance', params: [target, 'latest'] });
-      if (balHex) {
-        setKubBalance(Number(formatEther(BigInt(balHex))).toFixed(3));
-      }
-
+    if (target) {
       const callRead = async (fnName: 'balanceOf' | 'bestFloor' | 'bestScore') => {
-        const data = encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: fnName, args: [target] });
-        const resHex = await eth.request({ method: 'eth_call', params: [{ to: SUNKEN_WARD_CONTRACT, data }, 'latest'] });
-        return resHex && resHex !== '0x' ? BigInt(resHex) : 0n;
+        try {
+          const data = encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: fnName, args: [target] });
+          const resHex = await eth.request({ method: 'eth_call', params: [{ from: target, to: SUNKEN_WARD_CONTRACT, data }, 'latest'] });
+          return resHex && resHex !== '0x' && resHex.length <= 66 ? BigInt(resHex) : 0n;
+        } catch { return 0n; }
       };
-
       const [swardBal, bFloor, bScore] = await Promise.all([
         callRead('balanceOf'),
         callRead('bestFloor'),
         callRead('bestScore'),
       ]);
-
       setSwardBalance(Number(formatEther(swardBal)).toFixed(0));
       setOnChainBestFloor(Number(bFloor));
       setOnChainBestScore(Number(bScore));
-    } catch {}
+    }
   }, [kubAddress]);
 
   useEffect(() => {
