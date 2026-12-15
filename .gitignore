@@ -4,3 +4,4 @@ dist/
 cache/
 artifacts/
 old-unity-game/
+.vercel

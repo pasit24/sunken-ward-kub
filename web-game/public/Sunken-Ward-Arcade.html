@@ -4810,5 +4810,276 @@ if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
   }, 200);
 })();
 </script>
+<!-- M1-M2 IMPLEMENTATION PLAN ENGINE -->
+<style>
+  #m1-hud-panel {
+    position: fixed;
+    left: 14px;
+    top: 72px;
+    z-index: 9998;
+    width: 245px;
+    background: rgba(10, 15, 13, 0.88);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: #ecfdf5;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    backdrop-filter: blur(6px);
+  }
+  .m1-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .m1-bar-bg { width: 100%; height: 7px; background: #1e293b; border-radius: 4px; overflow: hidden; margin-bottom: 7px; }
+  .m1-hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); transition: width 0.25s; }
+  .m1-xp-fill { height: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); transition: width 0.25s; }
+  .m1-weapon-tabs { display: flex; gap: 4px; margin-top: 6px; }
+  .m1-wbtn {
+    flex: 1; padding: 4px 2px; font-size: 10px; font-weight: 700; cursor: pointer;
+    background: #13221c; color: #a7f3d0; border: 1px solid #065f46; border-radius: 5px;
+  }
+  .m1-wbtn.active { background: #059669; color: #fff; border-color: #34d399; }
+  .m1-action-row { display: flex; gap: 5px; margin-top: 7px; }
+  .m1-actbtn {
+    flex: 1; padding: 5px; font-size: 11px; font-weight: 700; cursor: pointer;
+    border-radius: 6px; border: 1px solid #fbbf24; background: rgba(245, 158, 11, 0.16); color: #fde68a;
+  }
+  .m1-actbtn:hover { background: rgba(245, 158, 11, 0.35); }
+
+  /* M2 Draft Card & Triple Chest Modal */
+  #m2-modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 10050;
+    background: rgba(2, 6, 5, 0.85); backdrop-filter: blur(8px);
+    align-items: center; justify-content: center; flex-direction: column;
+    font-family: 'Segoe UI', system-ui, sans-serif; color: #f8fafc;
+  }
+  .m2-cards-wrap { display: flex; gap: 14px; margin-top: 16px; flex-wrap: wrap; justify-content: center; }
+  .m2-card {
+    width: 195px; padding: 14px; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(160deg, #111c18, #090d0c);
+    border: 2px solid #34d399; text-align: center; transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .m2-card:hover { transform: translateY(-6px); box-shadow: 0 10px 25px rgba(16, 185, 129, 0.45); }
+  .m2-cursed { border-color: #f43f5e; background: linear-gradient(160deg, #230f14, #0d0709); }
+  .m2-cursed:hover { box-shadow: 0 10px 25px rgba(244, 63, 94, 0.5); }
+</style>
+
+<!-- HUD ตามสเปก M1: HP, XP, Cooldown, Class, Marks, ดาบ 3 แบบ, Auto-Combat และหีบ/การ์ด M2 -->
+<div id="m1-hud-panel">
+  <div class="m1-row">
+    <span style="font-weight:800;color:#34d399;">⚔️ CLASS: <span id="m1-class">Warden Vanguard</span></span>
+    <span style="color:#fbbf24;font-weight:700;">💎 <span id="m1-marks">235</span> Marks</span>
+  </div>
+  <div class="m1-row" style="font-size:11px;">
+    <span>❤️ HP: <b id="m1-hp-txt">120 / 120</b></span>
+    <span>⚡ CD: <b id="m1-cd-txt" style="color:#38bdf8;">READY</b></span>
+  </div>
+  <div class="m1-bar-bg"><div id="m1-hp-bar" class="m1-hp-fill" style="width:100%;"></div></div>
+
+  <div class="m1-row" style="font-size:11px;">
+    <span>✨ LV.<b id="m1-lv">1</b> XP: <b id="m1-xp-txt">0 / 100</b></span>
+    <span>🍈 Durian: <b id="m1-durian" style="color:#a3e635;">0</b></span>
+  </div>
+  <div class="m1-bar-bg"><div id="m1-xp-bar" class="m1-xp-fill" style="width:0%;"></div></div>
+
+  <div style="font-size:10px;color:#94a3b8;margin-top:2px;">เลือกดาบ 3 รูปแบบ (อัปเกรดแยกชนิด):</div>
+  <div class="m1-weapon-tabs">
+    <button class="m1-wbtn active" id="wbtn-0" onclick="window.__m1SelectWeapon(0)">1.Cleaver Lv.<span id="wlv-0">1</span></button>
+    <button class="m1-wbtn" id="wbtn-1" onclick="window.__m1SelectWeapon(1)">2.Glaive Lv.<span id="wlv-1">1</span></button>
+    <button class="m1-wbtn" id="wbtn-2" onclick="window.__m1SelectWeapon(2)">3.Runeblade Lv.<span id="wlv-2">1</span></button>
+  </div>
+
+  <div class="m1-action-row">
+    <button class="m1-actbtn" id="m1-auto-btn" onclick="window.__m1ToggleAuto()">🤖 Auto: OFF</button>
+    <button class="m1-actbtn" onclick="window.__m1UpgradeWeapon()">⬆️ ตีบวก (35M)</button>
+  </div>
+  <div class="m1-action-row">
+    <button class="m1-actbtn" style="border-color:#34d399;color:#6ee7b7;" onclick="window.__m2OpenChests()">🧰 หีบ 3 หมวด</button>
+    <button class="m1-actbtn" style="border-color:#f43f5e;color:#fda4af;" onclick="window.__m2OpenCursed()">☠️ หีบต้องสาป</button>
+  </div>
+</div>
+
+<!-- Modal เลือกการ์ด 1 จาก 3 และเปิดหีบตามสเปก M2 -->
+<div id="m2-modal-overlay">
+  <h2 id="m2-modal-title" style="margin:0;color:#34d399;">🃏 เลือกการ์ด 1 จาก 3 (LEVEL UP DRAFT)</h2>
+  <p id="m2-modal-sub" style="margin:6px 0 0;color:#cbd5e1;font-size:13px;">พลิกการ์ดเผยรางวัลเพื่อเสริมพลังในดันเจี้ยน</p>
+  <div class="m2-cards-wrap" id="m2-cards-container"></div>
+  <button onclick="document.getElementById('m2-modal-overlay').style.display='none'" style="margin-top:18px;padding:7px 18px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;cursor:pointer;">ปิด / ข้าม (Skip)</button>
+</div>
+
+<script>
+(function() {
+  const state = {
+    hp: 120, maxHp: 120,
+    xp: 0, nextXp: 100, lv: 1,
+    marks: 235,
+    durian: 0,
+    weaponIdx: 0,
+    weaponNames: ['Gate Cleaver (หนัก)', 'Arcane Glaive (กวาดกว้าง)', 'Sunken Runeblade (คริติคอล)'],
+    weaponLevels: [1, 1, 1],
+    autoCombat: false,
+    cdReady: true,
+    vestBought: false
+  };
+
+  function syncUI() {
+    document.getElementById('m1-marks').textContent = state.marks;
+    document.getElementById('m1-hp-txt').textContent = `${state.hp} / ${state.maxHp}`;
+    document.getElementById('m1-hp-bar').style.width = `${Math.min(100, (state.hp / state.maxHp) * 100)}%`;
+    document.getElementById('m1-lv').textContent = state.lv;
+    document.getElementById('m1-xp-txt').textContent = `${state.xp} / ${state.nextXp}`;
+    document.getElementById('m1-xp-bar').style.width = `${Math.min(100, (state.xp / state.nextXp) * 100)}%`;
+    document.getElementById('m1-durian').textContent = state.durian;
+    for (let i = 0; i < 3; i++) {
+      document.getElementById(`wlv-${i}`).textContent = state.weaponLevels[i];
+      document.getElementById(`wbtn-${i}`).classList.toggle('active', state.weaponIdx === i);
+    }
+  }
+
+  window.__m1SelectWeapon = function(idx) {
+    state.weaponIdx = idx;
+    syncUI();
+  };
+
+  window.__m1UpgradeWeapon = function() {
+    const cost = 35 * state.weaponLevels[state.weaponIdx];
+    if (state.marks >= cost) {
+      state.marks -= cost;
+      state.weaponLevels[state.weaponIdx]++;
+      syncUI();
+    } else {
+      alert(`Marks ไม่พอ (ต้องการ ${cost} Marks)`);
+    }
+  };
+
+  window.__m1ToggleAuto = function() {
+    state.autoCombat = !state.autoCombat;
+    const btn = document.getElementById('m1-auto-btn');
+    btn.textContent = state.autoCombat ? '🤖 Auto: ON' : '🤖 Auto: OFF';
+    btn.style.background = state.autoCombat ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.16)';
+  };
+
+  // Auto-Combat Loop (ฟันอัตโนมัติ + เก็บ XP เมื่อเปิด Auto)
+  setInterval(() => {
+    if (!state.autoCombat) return;
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+    setTimeout(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })), 60);
+  }, 650);
+
+  // เก็บ XP & Durian ทุกครั้งที่ผู้เล่นฟันในฉาก
+  window.addEventListener('mousedown', () => {
+    if (!state.cdReady) return;
+    state.cdReady = false;
+    const cdEl = document.getElementById('m1-cd-txt');
+    cdEl.textContent = '0.4s';
+    cdEl.style.color = '#f59e0b';
+    setTimeout(() => {
+      state.cdReady = true;
+      cdEl.textContent = 'READY';
+      cdEl.style.color = '#38bdf8';
+    }, 400);
+
+    const gainXp = 15 + state.weaponLevels[state.weaponIdx] * 5;
+    state.xp += gainXp;
+    if (Math.random() < 0.25) {
+      state.durian += 1;
+      state.marks += 10;
+    }
+    if (state.xp >= state.nextXp) {
+      state.xp -= state.nextXp;
+      state.lv += 1;
+      state.nextXp = Math.floor(state.nextXp * 1.25);
+      window.__m2OpenDraft();
+    }
+    syncUI();
+  });
+
+  // M2: เลือกการ์ด 1 จาก 3
+  window.__m2OpenDraft = function() {
+    const overlay = document.getElementById('m2-modal-overlay');
+    const container = document.getElementById('m2-cards-container');
+    document.getElementById('m2-modal-title').textContent = '🃏 เลือกการ์ด 1 จาก 3 (LEVEL UP DRAFT)';
+    document.getElementById('m2-modal-title').style.color = '#34d399';
+    document.getElementById('m2-modal-sub').textContent = 'เลือกการ์ด 1 ใบเพื่อรับสกิลโจมตีอัตโนมัติหรือเพิ่มค่าสถานะถาวร';
+
+    const pool = [
+      { title: '⚔️ Arcane Slash', rarity: 'RARE', desc: 'ปล่อยคลื่นดาบอาร์เคนอัตโนมัติ +25% DMG', apply: () => { state.weaponLevels[state.weaponIdx]++; } },
+      { title: '🛡️ Warden Vest', rarity: 'EPIC', desc: 'สวมเกราะ Warden เพิ่ม Max HP +120 ทันที', apply: () => { state.maxHp += 120; state.hp = state.maxHp; } },
+      { title: '🍈 Durian Surge', rarity: 'LEGENDARY', desc: 'รับ Durian Relic +3 และ +50 Marks', apply: () => { state.durian += 3; state.marks += 50; } }
+    ];
+
+    container.innerHTML = '';
+    pool.forEach((c) => {
+      const div = document.createElement('div');
+      div.className = 'm2-card';
+      div.innerHTML = `<div style="font-size:10px;color:#fbbf24;font-weight:800;">★ ${c.rarity}</div>
+        <h3 style="margin:8px 0;font-size:15px;">${c.title}</h3>
+        <p style="font-size:12px;color:#cbd5e1;">${c.desc}</p>`;
+      div.onclick = () => {
+        c.apply();
+        syncUI();
+        overlay.style.display = 'none';
+      };
+      container.appendChild(div);
+    });
+    overlay.style.display = 'flex';
+  };
+
+  // M2: หีบสามหมวด (Equipment / Skill / Status)
+  window.__m2OpenChests = function() {
+    const overlay = document.getElementById('m2-modal-overlay');
+    const container = document.getElementById('m2-cards-container');
+    document.getElementById('m2-modal-title').textContent = '🧰 เปิดหีบสามหมวด (TRIPLE RELIQUARY CHESTS)';
+    document.getElementById('m2-modal-title').style.color = '#fbbf24';
+    document.getElementById('m2-modal-sub').textContent = 'เลือกเปิด 1 หมวด: Equipment (อุปกรณ์) / Skill (สกิล) / Status (ค่าพลัง)';
+
+    const chests = [
+      { title: '🗡️ หมวด Equipment', desc: 'อัปเกรดอาวุธปัจจุบัน +1 ระดับฟรี', apply: () => { state.weaponLevels[state.weaponIdx]++; } },
+      { title: '🔥 หมวด Skill', desc: 'เปิดใช้งาน Auto-Combat พร้อมบัฟความเร็ว', apply: () => { if (!state.autoCombat) window.__m1ToggleAuto(); state.marks += 25; } },
+      { title: '❤️ หมวด Status', desc: 'ฟื้นฟู HP เต็มหลอดและเพิ่ม Max HP +40', apply: () => { state.maxHp += 40; state.hp = state.maxHp; } }
+    ];
+
+    container.innerHTML = '';
+    chests.forEach((ch) => {
+      const div = document.createElement('div');
+      div.className = 'm2-card';
+      div.innerHTML = `<h3 style="margin:8px 0;font-size:15px;color:#fde68a;">${ch.title}</h3>
+        <p style="font-size:12px;color:#cbd5e1;">${ch.desc}</p>`;
+      div.onclick = () => {
+        ch.apply();
+        syncUI();
+        overlay.style.display = 'none';
+      };
+      container.appendChild(div);
+    });
+    overlay.style.display = 'flex';
+  };
+
+  // M2: หีบต้องสาป (เสี่ยงหรือข้าม)
+  window.__m2OpenCursed = function() {
+    const overlay = document.getElementById('m2-modal-overlay');
+    const container = document.getElementById('m2-cards-container');
+    document.getElementById('m2-modal-title').textContent = '☠️ หีบต้องสาป (CURSED RELIC CHEST)';
+    document.getElementById('m2-modal-title').style.color = '#f43f5e';
+    document.getElementById('m2-modal-sub').textContent = 'เสี่ยงรับคำสาป (-30 HP) เพื่อแลก Durian Entropy +5 และ +100 Marks หรือกดข้าม';
+
+    container.innerHTML = '';
+    const riskCard = document.createElement('div');
+    riskCard.className = 'm2-card m2-cursed';
+    riskCard.innerHTML = `<h3 style="margin:8px 0;color:#fda4af;">🩸 เสี่ยงเปิดหีบต้องสาป</h3>
+      <p style="font-size:12px;color:#fecdd3;">เสีย 30 HP ทันที แลกรางวัลใหญ่ +100 Marks & +5 Durian</p>`;
+    riskCard.onclick = () => {
+      state.hp = Math.max(10, state.hp - 30);
+      state.marks += 100;
+      state.durian += 5;
+      syncUI();
+      overlay.style.display = 'none';
+    };
+    container.appendChild(riskCard);
+    overlay.style.display = 'flex';
+  };
+
+  syncUI();
+})();
+</script>
 </body>
 </html>
