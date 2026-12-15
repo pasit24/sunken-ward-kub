@@ -1,27 +1,66 @@
 (function() {
-  if (window.__hardcoreActionV2) return;
-  window.__hardcoreActionV2 = true;
+  // ป้องกัน HUD ซ้อนทับ 2 ชั้นหากรันอยู่ใน iframe (ให้แสดงเฉพาะชั้นเกมหลักหรือหน้าเดี่ยว)
+  if (window.__hardcoreActionClean) return;
+  window.__hardcoreActionClean = true;
 
-  // 1. WebAudio Combat Synth (เสียงฟันหนัก / คลื่นพลัง / Parry กระจกแตก / Dash ลมแหวก)
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  function sfx(freq, endFreq, type, dur, vol) {
+  // ดักจับ fetch('/api/...') กรณีเล่นบน Vercel ที่ไม่มี Backend Server รันอยู่ เพื่อไม่ให้เกมค้างหน้าโหลด
+  const origFetch = window.fetch;
+  window.fetch = async function(resource, init) {
     try {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const res = await origFetch.apply(this, arguments);
+      if (!res.ok && typeof resource === 'string' && resource.includes('/api/')) {
+        return new Response(JSON.stringify({ ok: true, offlineFallback: true, runs: [], guild: [] }), {
+          status: 200, headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      return res;
+    } catch (err) {
+      if (typeof resource === 'string' && resource.includes('/api/')) {
+        return new Response(JSON.stringify({ ok: true, offlineFallback: true, runs: [], guild: [] }), {
+          status: 200, headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      throw err;
+    }
+  };
+
+  // ถ้านี่คือหน้า Shell ครอบนอกสุดที่มี iframe ให้ปล่อยให้หน้าเกมด้านในเป็นตัวแสดง HUD แทน (กัน UI ซ้อนกัน 2 ชั้น)
+  if (document.querySelector('iframe[src*="/play"]') || document.querySelector('iframe[src*="Sunken-Ward"]')) {
+    return;
+  }
+
+  let audioCtx = null;
+  let userInteracted = false;
+  function unlockAudio() {
+    userInteracted = true;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+
+  function sfx(freq, endFreq, type, dur, vol) {
+    if (!userInteracted || !audioCtx) return;
+    try {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = type || 'sawtooth';
       osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), audioCtx.currentTime + dur);
-      gain.gain.setValueAtTime(vol || 0.14, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.start(); osc.stop(audioCtx.currentTime + dur);
     } catch(e) {}
   }
 
-  // 2. Canvas VFX Overlay (วาดคลื่นดาบ, วงแหวน Dash, แสง Parry, ตัวเลข DMG เด้งกลางจอ)
+  // Canvas VFX Overlay
   const vfxCanvas = document.createElement('canvas');
-  vfxCanvas.id = 'sw-vfx-canvas';
   vfxCanvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9997;';
   document.body.appendChild(vfxCanvas);
   const ctx = vfxCanvas.getContext('2d');
@@ -30,8 +69,7 @@
 
   const particles = [];
   const floatingTexts = [];
-  let flashAlpha = 0;
-  let flashColor = '#ffffff';
+  let flashAlpha = 0, flashColor = '#ffffff';
 
   function triggerShake(intensity, duration) {
     const start = performance.now();
@@ -54,21 +92,20 @@
     const cy = vfxCanvas.height * 0.48 + (Math.random() - 0.5) * 90;
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = (3 + Math.random() * 9) * (speedMult || 1);
+      const spd = (3 + Math.random() * 8) * (speedMult || 1);
       particles.push({
-        x: cx, y: cy,
-        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        life: 1.0, size: 2 + Math.random() * 4, color
+        x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: 1.0, size: 2 + Math.random() * 3.5, color
       });
     }
   }
 
   function spawnDmgText(text, color, size) {
     floatingTexts.push({
-      text, color, size: size || 22,
-      x: vfxCanvas.width * 0.5 + (Math.random() - 0.5) * 160,
-      y: vfxCanvas.height * 0.42 + (Math.random() - 0.5) * 60,
-      vy: -2.2, life: 1.0
+      text, color, size: size || 20,
+      x: vfxCanvas.width * 0.5 + (Math.random() - 0.5) * 150,
+      y: vfxCanvas.height * 0.42 + (Math.random() - 0.5) * 50,
+      vy: -2.0, life: 1.0
     });
   }
 
@@ -81,16 +118,13 @@
       ctx.globalAlpha = 1;
       flashAlpha *= 0.82;
     }
-
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx; p.y += p.vy; p.life -= 0.045;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
-      ctx.globalAlpha = p.life;
-      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
     }
-
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const ft = floatingTexts[i];
       ft.y += ft.vy; ft.life -= 0.025;
@@ -107,45 +141,36 @@
   }
   renderLoop();
 
-  // 3. UI แถบแอ็กชัน & Combo Style Rank (D -> SSS) + สกิล Q / R / V
-  const oldBar = document.getElementById('sw-tactical-bar');
-  if (oldBar) oldBar.remove();
-  const oldTele = document.getElementById('sw-telegraph');
-  if (oldTele) oldTele.remove();
-
   const style = document.createElement('style');
   style.textContent = `
     #sw-combo-box {
-      position: fixed; right: 20px; top: 84px; z-index: 9999;
-      text-align: right; font-family: 'Segoe UI', system-ui, sans-serif;
-      pointer-events: none;
+      position: fixed; right: 18px; top: 68px; z-index: 9998;
+      text-align: right; font-family: 'Segoe UI', system-ui, sans-serif; pointer-events: none;
     }
     #sw-rank-letter {
-      font-size: 54px; font-weight: 950; line-height: 1;
+      font-size: 46px; font-weight: 950; line-height: 1;
       background: linear-gradient(180deg, #fde047, #f97316, #ef4444);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 4px 12px rgba(239,68,68,0.65));
+      filter: drop-shadow(0 4px 10px rgba(239,68,68,0.6));
     }
     #sw-action-dock {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      z-index: 9999; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
-      background: rgba(7, 11, 14, 0.92); border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 12px; padding: 8px 14px; font-family: 'Segoe UI', sans-serif;
-      font-size: 12px; color: #f8fafc; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 9998; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; justify-content: center;
+      background: rgba(7, 11, 14, 0.9); border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 11px; padding: 7px 12px; font-family: 'Segoe UI', sans-serif;
+      font-size: 11.5px; color: #f8fafc; box-shadow: 0 8px 24px rgba(0,0,0,0.75);
     }
     .sw-sk-btn {
-      padding: 6px 11px; border-radius: 8px; border: 1px solid #334155;
+      padding: 5px 10px; border-radius: 7px; border: 1px solid #334155;
       background: #0f172a; color: #e2e8f0; font-weight: 800; cursor: pointer;
-      transition: transform 0.1s, border-color 0.2s;
     }
-    .sw-sk-btn:hover { transform: translateY(-2px); border-color: #38bdf8; }
+    .sw-sk-btn:hover { border-color: #38bdf8; }
     .sw-sk-cd { opacity: 0.45; border-color: #ef4444 !important; }
     #sw-danger-telegraph {
-      display: none; position: fixed; top: 110px; left: 50%; transform: translateX(-50%);
-      z-index: 10001; padding: 10px 24px; border-radius: 10px;
+      display: none; position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+      z-index: 9999; padding: 8px 20px; border-radius: 9px;
       background: rgba(159, 18, 57, 0.95); border: 2px solid #fb7185;
-      color: #fff; font-weight: 900; font-size: 14px; letter-spacing: 0.4px;
-      box-shadow: 0 0 30px rgba(244,63,94,0.85);
+      color: #fff; font-weight: 900; font-size: 13px; box-shadow: 0 0 24px rgba(244,63,94,0.8);
     }
   `;
   document.head.appendChild(style);
@@ -154,8 +179,8 @@
   comboBox.id = 'sw-combo-box';
   comboBox.innerHTML = `
     <div id="sw-rank-letter">D</div>
-    <div style="font-size:13px;font-weight:900;color:#f8fafc;"><span id="sw-hits">0</span> HITS COMBO</div>
-    <div style="font-size:11px;color:#fbbf24;font-weight:700;">🔥 Rage Gauge: <span id="sw-rage">0</span>%</div>
+    <div style="font-size:12px;font-weight:900;color:#f8fafc;"><span id="sw-hits">0</span> HITS</div>
+    <div style="font-size:11px;color:#fbbf24;font-weight:700;">🔥 Rage: <span id="sw-rage">0</span>%</div>
   `;
   document.body.appendChild(comboBox);
 
@@ -166,20 +191,18 @@
   const dock = document.createElement('div');
   dock.id = 'sw-action-dock';
   dock.innerHTML = `
-    <div style="font-weight:800;color:#38bdf8;padding:0 6px;">⚡ Stam: <span id="act-stam">100</span>%</div>
-    <button class="sw-sk-btn" id="btn-dash" onclick="window.__doDash()">💨 Dash [SPACE]</button>
-    <button class="sw-sk-btn" id="btn-parry" onclick="window.__doParry()" style="border-color:#fbbf24;color:#fde68a;">🛡️ Parry [F]</button>
-    <button class="sw-sk-btn" id="btn-q" onclick="window.__castSkill('Q')" style="border-color:#34d399;color:#6ee7b7;">⚔️ Whirlwind [Q]</button>
-    <button class="sw-sk-btn" id="btn-r" onclick="window.__castSkill('R')" style="border-color:#c084fc;color:#e9d5ff;">⚡ Shadow Blink [R]</button>
-    <button class="sw-sk-btn" id="btn-v" onclick="window.__castSkill('V')" style="border-color:#f43f5e;color:#fda4af;">🔥 Cataclysm [V]</button>
-    <button class="sw-sk-btn" id="btn-e" onclick="window.__usePot()" style="border-color:#10b981;">🧪 ยา [E]: <span id="act-pot">3</span></button>
+    <div style="font-weight:800;color:#38bdf8;padding:0 4px;">⚡ Stam: <span id="act-stam">100</span>%</div>
+    <button class="sw-sk-btn" id="btn-dash" type="button">💨 Dash [SPACE]</button>
+    <button class="sw-sk-btn" id="btn-parry" type="button" style="border-color:#fbbf24;color:#fde68a;">🛡️ Parry [F]</button>
+    <button class="sw-sk-btn" id="btn-q" type="button" style="border-color:#34d399;color:#6ee7b7;">⚔️ Whirlwind [Q]</button>
+    <button class="sw-sk-btn" id="btn-r" type="button" style="border-color:#c084fc;color:#e9d5ff;">⚡ Blink [R]</button>
+    <button class="sw-sk-btn" id="btn-v" type="button" style="border-color:#f43f5e;color:#fda4af;">🔥 Nova [V]</button>
+    <button class="sw-sk-btn" id="btn-e" type="button" style="border-color:#10b981;">🧪 ยา [E]: <span id="act-pot">3</span></button>
   `;
   document.body.appendChild(dock);
 
-  // 4. ระบบสถานะการต่อสู้แบบ Hardcore Action
   let stam = 100, rage = 0, combo = 0, comboTimer = 0, pot = 3;
-  let enemyState = 'IDLE'; // IDLE | TELEGRAPH_FAST | TELEGRAPH_UNBLOCKABLE | STUNNED
-  let dashActive = false, parryActive = false;
+  let enemyState = 'IDLE', dashActive = false, parryActive = false;
   const cd = { dash: false, parry: false, Q: false, R: false, V: false };
   const ranks = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 
@@ -188,190 +211,156 @@
     document.getElementById('act-pot').textContent = pot;
     document.getElementById('sw-hits').textContent = combo;
     document.getElementById('sw-rage').textContent = Math.min(100, rage);
-    const rankIdx = Math.min(ranks.length - 1, Math.floor(combo / 4));
-    document.getElementById('sw-rank-letter').textContent = ranks[rankIdx];
+    document.getElementById('sw-rank-letter').textContent = ranks[Math.min(ranks.length - 1, Math.floor(combo / 4))];
   }
 
-  // ฟื้นฟู Stamina และลด Combo หากหยุดโจมตีเกิน 3.5 วินาที (บังคับให้บุกต่อเนื่อง)
   setInterval(() => {
     if (stam < 100) stam = Math.min(100, stam + 7);
     if (combo > 0) {
       comboTimer -= 0.25;
-      if (comboTimer <= 0) { combo = 0; }
+      if (comboTimer <= 0) combo = 0;
     }
     updateHUD();
   }, 250);
 
   function addCombo(hits, dmg, label, color) {
-    combo += hits;
-    comboTimer = 3.8;
-    rage = Math.min(100, rage + hits * 4);
-    const mult = 1 + (Math.floor(combo / 4) * 0.25);
-    const finalDmg = Math.floor(dmg * mult);
-    spawnDmgText(`${label} -${finalDmg}!`, color, finalDmg > 250 ? 28 : 21);
+    combo += hits; comboTimer = 3.8; rage = Math.min(100, rage + hits * 4);
+    const finalDmg = Math.floor(dmg * (1 + Math.floor(combo / 4) * 0.25));
+    spawnDmgText(`${label} -${finalDmg}!`, color, finalDmg > 250 ? 25 : 19);
     updateHUD();
   }
 
-  // ท่าที่ 1: Dash พุ่งตัว + กดโจมตีกลางอากาศเป็น Dash Slash!
-  window.__doDash = function() {
+  function doDash() {
     if (cd.dash || stam < 18) return;
     stam -= 18; cd.dash = true; dashActive = true;
     document.getElementById('btn-dash').classList.add('sw-sk-cd');
     sfx(520, 160, 'sine', 0.18, 0.14);
-    flashColor = '#38bdf8'; flashAlpha = 0.22;
-    spawnSlashVFX('#38bdf8', 22, 1.4);
-
+    flashColor = '#38bdf8'; flashAlpha = 0.2;
+    spawnSlashVFX('#38bdf8', 20, 1.3);
     if (enemyState.startsWith('TELEGRAPH')) {
-      spawnDmgText('⚡ PERFECT DODGE! +35 RAGE', '#38bdf8', 24);
+      spawnDmgText('⚡ PERFECT DODGE! +35 RAGE', '#38bdf8', 22);
       rage = Math.min(100, rage + 35);
-      // หน่วงเวลา Slow-Mo แอ็กชัน 0.25 วินาที
-      triggerShake(8, 180);
+      triggerShake(8, 160);
     }
     updateHUD();
     setTimeout(() => { dashActive = false; }, 550);
     setTimeout(() => { cd.dash = false; document.getElementById('btn-dash').classList.remove('sw-sk-cd'); }, 1100);
-  };
+  }
 
-  // ท่าที่ 2: Parry ปัดป้องจังหวะศัตรูฟาด (ถ้ากดถูกจังหวะจะ Stun บอส + สวนกลับ 400%)
-  window.__doParry = function() {
+  function doParry() {
     if (cd.parry || stam < 15) return;
     stam -= 15; cd.parry = true; parryActive = true;
     document.getElementById('btn-parry').classList.add('sw-sk-cd');
-    sfx(980, 440, 'triangle', 0.16, 0.15);
-
+    sfx(980, 440, 'triangle', 0.16, 0.14);
     if (enemyState === 'TELEGRAPH_FAST') {
       enemyState = 'STUNNED';
-      dangerTele.textContent = '💥 PARRY RIPOSTE! ศัตรูติด STUN 3 วินาที สวนกลับสุดแรง!';
+      dangerTele.textContent = '💥 PARRY RIPOSTE! ศัตรูติด STUN 3 วินาที!';
       dangerTele.style.background = 'rgba(6, 95, 70, 0.96)';
       dangerTele.style.borderColor = '#34d399';
-      flashColor = '#fde047'; flashAlpha = 0.45;
-      triggerShake(18, 320);
-      sfx(1200, 220, 'sawtooth', 0.32, 0.2);
-      spawnSlashVFX('#fde047', 45, 2.0);
+      flashColor = '#fde047'; flashAlpha = 0.4;
+      triggerShake(16, 280);
+      sfx(1200, 220, 'sawtooth', 0.3, 0.18);
+      spawnSlashVFX('#fde047', 40, 1.9);
       addCombo(3, 320, 'PARRY RIPOSTE', '#fde047');
       setTimeout(() => { enemyState = 'IDLE'; dangerTele.style.display = 'none'; }, 3000);
     } else if (enemyState === 'TELEGRAPH_UNBLOCKABLE') {
-      spawnDmgText('❌ ท่าแดงป้องกันไม่ได้! ต้องกด SPACE หลบ!', '#f43f5e', 22);
+      spawnDmgText('❌ ท่าแดงป้องกันไม่ได้! กด SPACE หลบ!', '#f43f5e', 20);
     }
-
     updateHUD();
     setTimeout(() => { parryActive = false; }, 450);
     setTimeout(() => { cd.parry = false; document.getElementById('btn-parry').classList.remove('sw-sk-cd'); }, 1800);
-  };
+  }
 
-  // ท่าสกิลแอ็กชัน 3 ท่า: [Q] พายุใบมีด, [R] วาร์ปแทงหลัง, [V] ท่าไม้ตาย Rage
-  window.__castSkill = function(key) {
+  function castSkill(key) {
     if (cd[key]) return;
-    if (key === 'Q') {
-      if (stam < 30) return;
-      stam -= 30; cd.Q = true;
-      document.getElementById('btn-q').classList.add('sw-sk-cd');
-      sfx(640, 120, 'sawtooth', 0.28, 0.16);
-      triggerShake(12, 240);
-      spawnSlashVFX('#34d399', 36, 1.7);
-      addCombo(4, 190, 'WHIRLWIND SLASH', '#34d399');
+    if (key === 'Q' && stam >= 30) {
+      stam -= 30; cd.Q = true; document.getElementById('btn-q').classList.add('sw-sk-cd');
+      sfx(640, 120, 'sawtooth', 0.25, 0.15); triggerShake(10, 220);
+      spawnSlashVFX('#34d399', 32, 1.6); addCombo(4, 190, 'WHIRLWIND', '#34d399');
       setTimeout(() => { cd.Q = false; document.getElementById('btn-q').classList.remove('sw-sk-cd'); }, 3500);
-    } else if (key === 'R') {
-      if (stam < 25) return;
-      stam -= 25; cd.R = true; dashActive = true;
-      document.getElementById('btn-r').classList.add('sw-sk-cd');
-      sfx(880, 190, 'square', 0.22, 0.15);
-      flashColor = '#c084fc'; flashAlpha = 0.3;
-      triggerShake(14, 220);
-      spawnSlashVFX('#c084fc', 38, 1.9);
-      addCombo(3, 240, 'SHADOW BLINK', '#e9d5ff');
+    } else if (key === 'R' && stam >= 25) {
+      stam -= 25; cd.R = true; dashActive = true; document.getElementById('btn-r').classList.add('sw-sk-cd');
+      sfx(880, 190, 'square', 0.2, 0.14); flashColor = '#c084fc'; flashAlpha = 0.25;
+      triggerShake(12, 200); spawnSlashVFX('#c084fc', 34, 1.8); addCombo(3, 240, 'SHADOW BLINK', '#e9d5ff');
       setTimeout(() => { dashActive = false; }, 500);
       setTimeout(() => { cd.R = false; document.getElementById('btn-r').classList.remove('sw-sk-cd'); }, 4500);
     } else if (key === 'V') {
-      if (rage < 100) {
-        spawnDmgText('⚠️ Rage ยังไม่เต็ม 100%!', '#fbbf24', 19);
-        return;
-      }
-      rage = 0; cd.V = true;
-      document.getElementById('btn-v').classList.add('sw-sk-cd');
-      sfx(240, 55, 'sawtooth', 0.55, 0.24);
-      flashColor = '#f43f5e'; flashAlpha = 0.55;
-      triggerShake(26, 480);
-      spawnSlashVFX('#f43f5e', 75, 2.5);
-      addCombo(8, 680, '🔥 CATACLYSM NOVA', '#fb7185');
+      if (rage < 100) { spawnDmgText('⚠️ Rage ยังไม่เต็ม 100%!', '#fbbf24', 18); return; }
+      rage = 0; cd.V = true; document.getElementById('btn-v').classList.add('sw-sk-cd');
+      sfx(240, 55, 'sawtooth', 0.5, 0.22); flashColor = '#f43f5e'; flashAlpha = 0.5;
+      triggerShake(22, 420); spawnSlashVFX('#f43f5e', 65, 2.3); addCombo(8, 680, '🔥 CATACLYSM', '#fb7185');
       setTimeout(() => { cd.V = false; document.getElementById('btn-v').classList.remove('sw-sk-cd'); }, 6000);
     }
     updateHUD();
-  };
+  }
 
-  window.__usePot = function() {
+  function usePot() {
     if (pot <= 0) return;
-    pot--; stam = 100;
-    sfx(740, 960, 'sine', 0.25, 0.15);
-    flashColor = '#10b981'; flashAlpha = 0.25;
-    spawnDmgText('🧪 FULL STAMINA & HEAL!', '#34d399', 22);
+    pot--; stam = 100; sfx(740, 960, 'sine', 0.22, 0.14);
+    flashColor = '#10b981'; flashAlpha = 0.22;
+    spawnDmgText('🧪 FULL STAMINA & HEAL!', '#34d399', 20);
     updateHUD();
-  };
+  }
 
-  // คลิกซ้ายฟันปกติ (ถ้ากดหลัง Dash จะกลายเป็น Dash-Strike คริติคอล!)
+  document.getElementById('btn-dash').onclick = doDash;
+  document.getElementById('btn-parry').onclick = doParry;
+  document.getElementById('btn-q').onclick = () => castSkill('Q');
+  document.getElementById('btn-r').onclick = () => castSkill('R');
+  document.getElementById('btn-v').onclick = () => castSkill('V');
+  document.getElementById('btn-e').onclick = usePot;
+
   window.addEventListener('mousedown', (e) => {
-    if (e.target && (e.target.closest('#sw-action-dock') || e.target.tagName === 'BUTTON')) return;
-    if (stam < 10) {
-      spawnDmgText('⚠️ STAMINA หมด! รอฟื้นฟูหรือกด [E]', '#94a3b8', 18);
-      return;
-    }
+    if (e.target && (e.target.closest('#sw-action-dock') || e.target.closest('button') || e.target.closest('input'))) return;
+    if (stam < 10) return;
     stam -= 10;
     if (dashActive) {
-      sfx(760, 180, 'sawtooth', 0.22, 0.16);
-      triggerShake(11, 180);
-      spawnSlashVFX('#38bdf8', 30, 1.6);
-      addCombo(2, 165, '⚡ DASH STRIKE', '#38bdf8');
+      sfx(760, 180, 'sawtooth', 0.2, 0.15); triggerShake(10, 160);
+      spawnSlashVFX('#38bdf8', 26, 1.5); addCombo(2, 165, '⚡ DASH STRIKE', '#38bdf8');
     } else {
-      sfx(380 + combo * 15, 110, 'triangle', 0.12, 0.11);
-      triggerShake(4, 90);
-      spawnSlashVFX('#f8fafc', 14, 1.1);
+      sfx(380 + combo * 14, 110, 'triangle', 0.11, 0.1); triggerShake(4, 80);
+      spawnSlashVFX('#f8fafc', 12, 1.0);
       addCombo(1, enemyState === 'STUNNED' ? 140 : 75, enemyState === 'STUNNED' ? 'CRIT HIT' : 'SLASH', '#f8fafc');
     }
   });
 
-  // 5. AI ศัตรูสายโหด: สลับท่าโจมตี 2 แบบ (ท่าเหลือง Parry ได้ vs ท่าแดง Unblockable ต้อง Dash หลบ!)
   setInterval(() => {
     if (enemyState !== 'IDLE') return;
     const isUnblockable = Math.random() < 0.45;
     enemyState = isUnblockable ? 'TELEGRAPH_UNBLOCKABLE' : 'TELEGRAPH_FAST';
-
     if (isUnblockable) {
-      dangerTele.textContent = '🔴 ท่าแดง UNBLOCKABLE! ห้ามกด Parry — กด [SPACE] หรือ [R] หลบทันที!';
-      dangerTele.style.background = 'rgba(159, 18, 57, 0.96)';
-      dangerTele.style.borderColor = '#fb7185';
-      sfx(150, 90, 'sawtooth', 0.35, 0.15);
+      dangerTele.textContent = '🔴 ท่าแดง UNBLOCKABLE! กด [SPACE] หรือ [R] หลบทันที!';
+      dangerTele.style.background = 'rgba(159, 18, 57, 0.96)'; dangerTele.style.borderColor = '#fb7185';
+      sfx(150, 90, 'sawtooth', 0.3, 0.14);
     } else {
       dangerTele.textContent = '🟡 ศัตรูเงื้อดาบ! กด [F] PARRY สวนกลับ หรือ [SPACE] หลบ!';
-      dangerTele.style.background = 'rgba(146, 64, 14, 0.96)';
-      dangerTele.style.borderColor = '#fbbf24';
-      sfx(320, 220, 'square', 0.25, 0.12);
+      dangerTele.style.background = 'rgba(146, 64, 14, 0.96)'; dangerTele.style.borderColor = '#fbbf24';
+      sfx(320, 220, 'square', 0.22, 0.11);
     }
     dangerTele.style.display = 'block';
 
     setTimeout(() => {
       if (enemyState === 'STUNNED') return;
       if (!dashActive && !parryActive) {
-        // โดนฟาดเต็มๆ: คอมโบรีเซ็ตเป็น 0 + จอสั่นแรง!
-        combo = 0;
-        flashColor = '#ef4444'; flashAlpha = 0.5;
-        triggerShake(22, 350);
-        sfx(110, 40, 'sawtooth', 0.35, 0.22);
-        spawnDmgText('💔 โดนโจมตี! COMBO RESET!', '#ef4444', 25);
+        combo = 0; flashColor = '#ef4444'; flashAlpha = 0.45;
+        triggerShake(18, 300); sfx(110, 40, 'sawtooth', 0.3, 0.2);
+        spawnDmgText('💔 โดนโจมตี! COMBO RESET!', '#ef4444', 22);
         updateHUD();
       }
-      enemyState = 'IDLE';
-      dangerTele.style.display = 'none';
+      enemyState = 'IDLE'; dangerTele.style.display = 'none';
     }, 1050);
-  }, 4600);
+  }, 4800);
 
-  // คีย์ลัดคีย์บอร์ดครบทุกปุ่ม
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); window.__doDash(); }
-    if (e.code === 'KeyF') window.__doParry();
-    if (e.code === 'KeyQ') window.__castSkill('Q');
-    if (e.code === 'KeyR') window.__castSkill('R');
-    if (e.code === 'KeyV') window.__castSkill('V');
-    if (e.code === 'KeyE') window.__usePot();
+    // ไม่ดักคีย์ลัดหากกำลังพิมพ์ข้อความอยู่ในช่อง Input/Textarea ของเกมเพื่อน
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    if (e.code === 'Space') { e.preventDefault(); doDash(); }
+    if (e.code === 'KeyF') doParry();
+    if (e.code === 'KeyQ') castSkill('Q');
+    if (e.code === 'KeyR') castSkill('R');
+    if (e.code === 'KeyV') castSkill('V');
+    if (e.code === 'KeyE') usePot();
   });
 
   updateHUD();
