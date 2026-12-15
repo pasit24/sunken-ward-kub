@@ -302,7 +302,7 @@ export default function App() {
 
       {/* Main 3D Arcade Canvas */}
       <iframe
-        src="/testnet/"
+        src="/play/"
         title="Sunken Ward Arcade Game"
         style={{ flex: 1, width: '100%', border: 'none', background: '#000' }}
       />
