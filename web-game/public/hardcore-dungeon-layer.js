@@ -1,15 +1,110 @@
 (function() {
-  if (window.__hardcoreCombatOnlyV4) return;
-  window.__hardcoreCombatOnlyV4 = true;
+  if (window.__swCleanWalletCombatV5) return;
+  window.__swCleanWalletCombatV5 = true;
 
-  // ล้าง state จำลองที่เคยเก็บไว้ใน localStorage เพื่อไม่ให้ค้างสถานะเก่า
-  try { localStorage.removeItem('sw_guild_mock_state_v1'); } catch {}
-
-  // ป้องกันการสร้าง Action HUD ซ้ำในหน้า Shell ที่มี iframe
-  if (document.querySelector('iframe[src*="/play"]') || document.querySelector('iframe[src*="/testnet"]') || document.querySelector('iframe[src*="Sunken-Ward"]')) {
+  // ป้องกันการสร้างซ้ำในหน้า Shell ที่มี iframe
+  if (document.querySelector('iframe')) {
     return;
   }
 
+  // ล้าง UI เก่าที่อาจค้างอยู่ก่อนหน้า
+  ['#sw-combo-box', '#sw-action-dock', '#sw-danger-telegraph', '#sw-wallet-pill'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  });
+
+  // ตัวช่วยเชื่อม Wallet (MetaMask / EIP-1193) แบบปลอดภัย ไม่ทับ state เกม
+  async function connectWalletDirect() {
+    const eth = window.ethereum;
+    if (!eth) {
+      alert('ไม่พบ MetaMask หรือกระเป๋า Web3 ในเบราว์เซอร์ครับ');
+      return null;
+    }
+    const accounts = await eth.request({ method: 'eth_requestAccounts' });
+    const account = accounts && accounts[0];
+    if (!account) return null;
+
+    // พยายามสลับเป็น Bitkub Chain Testnet (chainId 25925 = 0x6545) หากยังไม่ใช่
+    try {
+      const curChainHex = await eth.request({ method: 'eth_chainId' });
+      const curChainId = parseInt(curChainHex, 16);
+      if (curChainId !== 25925) {
+        try {
+          await eth.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: '0x6545' }]
+          });
+        } catch (switchErr) {
+          if (switchErr && switchErr.code === 4902) {
+            await eth.request({
+              method: 'wallet_addEthereumChain',
+              params: [{
+                chainId: '0x6545',
+                chainName: 'Bitkub Chain Testnet',
+                rpcUrls: ['https://rpc-testnet.bitkubchain.io'],
+                nativeCurrency: { name: 'Test KUB', symbol: 'tKUB', decimals: 18 },
+                blockExplorerUrls: ['https://testnet.kubscan.com']
+              }]
+            });
+          }
+        }
+      }
+    } catch {}
+
+    return account;
+  }
+
+  // สร้างปุ่มเชื่อม Wallet มุมซ้ายบน (ไม่ทับโลโก้หรือปุ่มในเกม)
+  const walletPill = document.createElement('button');
+  walletPill.id = 'sw-wallet-pill';
+  walletPill.type = 'button';
+  walletPill.textContent = '👛 Connect Wallet';
+  walletPill.style.cssText = [
+    'position:fixed;top:14px;left:14px;z-index:9999;',
+    'padding:7px 13px;border-radius:9px;border:1px solid #38bdf8;',
+    'background:rgba(15,23,42,0.92);color:#f8fafc;',
+    'font-family:"Segoe UI",sans-serif;font-size:12px;font-weight:800;cursor:pointer;',
+    'box-shadow:0 6px 18px rgba(0,0,0,0.45);'
+  ].join('');
+
+  async function refreshWalletLabel(acct) {
+    if (!acct && window.ethereum) {
+      try {
+        const accts = await window.ethereum.request({ method: 'eth_accounts' });
+        acct = accts && accts[0];
+      } catch {}
+    }
+    if (acct) {
+      walletPill.textContent = '🟢 ' + acct.slice(0, 6) + '...' + acct.slice(-4);
+      walletPill.style.borderColor = '#34d399';
+    } else {
+      walletPill.textContent = '👛 Connect Wallet';
+      walletPill.style.borderColor = '#38bdf8';
+    }
+  }
+
+  walletPill.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    try {
+      const acct = await connectWalletDirect();
+      await refreshWalletLabel(acct);
+    } catch (err) {
+      console.warn('Wallet connect cancelled/failed:', err);
+    }
+  });
+
+  document.body.appendChild(walletPill);
+  refreshWalletLabel();
+
+  if (window.ethereum && window.ethereum.on) {
+    window.ethereum.on('accountsChanged', (accts) => {
+      refreshWalletLabel(accts && accts[0]);
+    });
+  }
+
+  // =========================================================================
+  // Action Combat HUD & VFX (Combo Rank, Stamina, Dash, Parry, Q/R/V)
+  // =========================================================================
   let audioCtx = null;
   let userInteracted = false;
   function unlockAudio() {
@@ -283,7 +378,7 @@
   document.getElementById('btn-e').onclick = usePot;
 
   window.addEventListener('mousedown', (e) => {
-    if (e.target && (e.target.closest('#sw-action-dock') || e.target.closest('button') || e.target.closest('input'))) return;
+    if (e.target && (e.target.closest('#sw-action-dock') || e.target.closest('#sw-wallet-pill') || e.target.closest('button') || e.target.closest('input'))) return;
     if (stam < 10) return;
     stam -= 10;
     if (dashActive) {
