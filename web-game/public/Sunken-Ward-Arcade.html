@@ -5216,5 +5216,253 @@ if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
   updateWaveUI();
 })();
 </script>
+<!-- HARDCORE DUNGEON OVERHAUL ENGINE -->
+<style>
+  #boss-bar-wrap {
+    display: none; position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+    z-index: 9998; width: 420px; max-width: 90vw;
+    background: rgba(15, 10, 14, 0.92); border: 2px solid #f43f5e; border-radius: 10px;
+    padding: 8px 14px; box-shadow: 0 0 30px rgba(244, 63, 94, 0.55);
+    font-family: 'Segoe UI', sans-serif; color: #fff; text-align: center;
+  }
+  #boss-hp-bg { width: 100%; height: 12px; background: #1e1b24; border-radius: 6px; overflow: hidden; margin-top: 5px; }
+  #boss-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #e11d48, #f59e0b); transition: width 0.2s; }
+
+  #dungeon-status-bar {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 9998; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+    background: rgba(9, 13, 12, 0.9); border: 1px solid #334155; border-radius: 12px;
+    padding: 8px 14px; font-family: 'Segoe UI', sans-serif; font-size: 12px; color: #f8fafc;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+  }
+  .ds-pill { padding: 4px 10px; border-radius: 7px; background: #1e293b; font-weight: 700; }
+  .ds-key { background: #334155; color: #38bdf8; padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+  #hazard-alert {
+    display: none; position: fixed; top: 115px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; padding: 8px 18px; border-radius: 8px;
+    background: rgba(88, 28, 135, 0.92); border: 1px solid #c084fc;
+    color: #f3e8ff; font-family: 'Segoe UI', sans-serif; font-weight: 700; font-size: 13px;
+  }
+</style>
+
+<!-- หลอดเลือดบอสใหญ่ -->
+<div id="boss-bar-wrap">
+  <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
+    <span id="boss-name" style="color:#fda4af;">👹 BOSS: THE SUNKEN WARDEN (PHASE 1)</span>
+    <span id="boss-hp-num">1000 / 1000</span>
+  </div>
+  <div id="boss-hp-bg"><div id="boss-hp-fill"></div></div>
+</div>
+
+<!-- แจ้งเตือนกับดักดันเจี้ยน -->
+<div id="hazard-alert">☠️ กับดักหมอกพิษทำงาน! กด [E] เพื่อดื่มยาถอนพิษทันที!</div>
+
+<!-- แถบควบคุมแอ็กชัน & Stamina / Entropy ด้านล่าง -->
+<div id="dungeon-status-bar">
+  <div class="ds-pill" style="color:#38bdf8;">⚡ Stamina: <span id="stamina-val">100</span>%</div>
+  <div class="ds-pill" style="color:#c084fc;">🌀 Entropy: <span id="entropy-val">10</span>%</div>
+  <div class="ds-pill" style="color:#34d399;">🧪 Potion (<span class="ds-key">E</span>): <span id="potion-val">3</span></div>
+  <div class="ds-pill" style="color:#fbbf24;">🛡️ Parry (<span class="ds-key">F</span>): <span id="parry-status">READY</span></div>
+  <button onclick="window.__openMerchant()" style="padding:5px 12px;border-radius:7px;border:1px solid #fbbf24;background:#78350f;color:#fef3c7;font-weight:800;cursor:pointer;">🏪 ร้านค้าลับ (<span class="ds-key">B</span>)</button>
+</div>
+
+<script>
+(function() {
+  let stamina = 100;
+  let entropy = 10;
+  let potions = 3;
+  let poisoned = false;
+  let parryWindow = false;
+  let parryCooldown = false;
+  let enemyStunned = false;
+  let bossActive = false;
+  let bossHp = 1000;
+  let bossMaxHp = 1000;
+  let bossPhase = 1;
+
+  function updateBottomHUD() {
+    document.getElementById('stamina-val').textContent = Math.floor(stamina);
+    document.getElementById('entropy-val').textContent = Math.min(100, entropy);
+    document.getElementById('potion-val').textContent = potions;
+  }
+
+  // ฟื้นฟู Stamina อัตโนมัติทุก 0.25 วินาที
+  setInterval(() => {
+    if (stamina < 100) {
+      stamina = Math.min(100, stamina + 6);
+      updateBottomHUD();
+    }
+  }, 250);
+
+  // ระบบพิษลดเลือดเรื่อยๆ หากไม่กด E ดื่มยา
+  setInterval(() => {
+    if (!poisoned) return;
+    const hpTxt = document.getElementById('m1-hp-txt');
+    const hpBar = document.getElementById('m1-hp-bar');
+    if (hpTxt && hpBar) {
+      const parts = hpTxt.textContent.split('/').map(s => parseInt(s.trim(), 10));
+      const nextHp = Math.max(1, parts[0] - 4);
+      hpTxt.textContent = `${nextHp} / ${parts[1]}`;
+      hpBar.style.width = `${(nextHp / parts[1]) * 100}%`;
+    }
+  }, 1000);
+
+  // สุ่มกับดักดันเจี้ยนทุก 16 วินาที (หมอกพิษ / คำสาปคลั่ง)
+  setInterval(() => {
+    if (Math.random() < 0.55 && !poisoned) {
+      poisoned = true;
+      const alertEl = document.getElementById('hazard-alert');
+      alertEl.textContent = '☠️ กับดักหมอกพิษดันเจี้ยน! เลือดลดต่อเนื่อง กด [E] ดื่มยาถอนพิษ!';
+      alertEl.style.display = 'block';
+    }
+  }, 16000);
+
+  // ปุ่มคีย์ลัด E (ดื่มยา), F (Parry สวนกลับ), B (เปิดร้านค้า)
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    // E: ดื่มยาฟื้นเลือด + ล้างพิษ
+    if (code === 'KeyE') {
+      if (potions > 0) {
+        potions--;
+        poisoned = false;
+        document.getElementById('hazard-alert').style.display = 'none';
+        const hpTxt = document.getElementById('m1-hp-txt');
+        const hpBar = document.getElementById('m1-hp-bar');
+        if (hpTxt && hpBar) {
+          const parts = hpTxt.textContent.split('/').map(s => parseInt(s.trim(), 10));
+          const healed = Math.min(parts[1], parts[0] + 55);
+          hpTxt.textContent = `${healed} / ${parts[1]}`;
+          hpBar.style.width = `${(healed / parts[1]) * 100}%`;
+        }
+        updateBottomHUD();
+      }
+    }
+
+    // F: Parry ปัดป้องและสวนกลับ
+    if (code === 'KeyF' && !parryCooldown && stamina >= 20) {
+      stamina -= 20;
+      parryWindow = true;
+      parryCooldown = true;
+      const pEl = document.getElementById('parry-status');
+      pEl.textContent = 'ACTIVE!';
+      pEl.style.color = '#34d399';
+
+      const warn = document.getElementById('combat-telegraph');
+      if (warn && warn.style.display === 'block') {
+        enemyStunned = true;
+        warn.textContent = '💥 PARRY SUCCESS! ศัตรูติด Stun 2.5 วิ + สวนกลับดาเมจ 300%!';
+        warn.style.background = 'rgba(29, 78, 216, 0.95)';
+        warn.style.borderColor = '#60a5fa';
+        if (bossActive) damageBoss(160);
+        setTimeout(() => { enemyStunned = false; }, 2500);
+      }
+
+      setTimeout(() => { parryWindow = false; }, 600);
+      setTimeout(() => {
+        parryCooldown = false;
+        pEl.textContent = 'READY';
+        pEl.style.color = '#fbbf24';
+      }, 2200);
+      updateBottomHUD();
+    }
+
+    // B: ร้านค้าลับกลางดันเจี้ยน
+    if (code === 'KeyB') {
+      window.__openMerchant();
+    }
+  });
+
+  function damageBoss(dmg) {
+    if (!bossActive) return;
+    bossHp = Math.max(0, bossHp - dmg);
+    document.getElementById('boss-hp-num').textContent = `${bossHp} / ${bossMaxHp}`;
+    document.getElementById('boss-hp-fill').style.width = `${(bossHp / bossMaxHp) * 100}%`;
+
+    if (bossHp <= bossMaxHp * 0.5 && bossPhase === 1) {
+      bossPhase = 2;
+      document.getElementById('boss-name').textContent = '🔥 BOSS: THE SUNKEN WARDEN (PHASE 2 - ENRAGED!)';
+      entropy = Math.min(100, entropy + 30);
+      updateBottomHUD();
+    }
+
+    if (bossHp === 0) {
+      bossActive = false;
+      document.getElementById('boss-bar-wrap').style.display = 'none';
+      const marksEl = document.getElementById('m1-marks');
+      if (marksEl) marksEl.textContent = parseInt(marksEl.textContent, 10) + 300;
+      alert('🏆 ชนะบอส THE SUNKEN WARDEN สำเร็จ! รับรางวัล +300 Marks และปลดล็อก KUB Vault!');
+    }
+  }
+
+  // เช็กทุกครั้งที่ฟันดาบ: ใช้ Stamina + เพิ่ม Entropy + ทำดาเมจบอส
+  window.addEventListener('mousedown', (e) => {
+    if (e.target && (e.target.closest('#m1-hud-panel') || e.target.closest('#m2-modal-overlay') || e.target.closest('#dungeon-status-bar') || e.target.tagName === 'BUTTON')) return;
+    if (stamina < 12) return; // Stamina หมดฟันไม่ออก!
+    stamina -= 12;
+    entropy = Math.min(100, entropy + 2);
+    updateBottomHUD();
+
+    const wNum = document.getElementById('w-num');
+    if (wNum && wNum.textContent === 'BOSS' && !bossActive) {
+      bossActive = true;
+      bossHp = 1000;
+      bossPhase = 1;
+      document.getElementById('boss-bar-wrap').style.display = 'block';
+    }
+
+    if (bossActive) {
+      const critMult = 1 + (entropy / 100);
+      const baseDmg = enemyStunned ? 110 : 45;
+      damageBoss(Math.floor(baseDmg * critMult));
+    }
+  });
+
+  // ร้านค้าลับ Reliquary Merchant
+  window.__openMerchant = function() {
+    const overlay = document.getElementById('m2-modal-overlay');
+    const container = document.getElementById('m2-cards-container');
+    document.getElementById('m2-modal-title').textContent = '🏪 ร้านค้าลับกลางดันเจี้ยน (RELIQUARY MERCHANT)';
+    document.getElementById('m2-modal-title').style.color = '#fbbf24';
+    document.getElementById('m2-modal-sub').textContent = 'ใช้ Marks ซื้อเสบียงและไอเทมเอาตัวรอดก่อนปะทะบอส';
+
+    const items = [
+      { title: '🧪 ยาฟื้นพลัง +2 ขวด', cost: 40, desc: 'เพิ่ม Potion +2 ขวด (กด E เพื่อฟื้นเลือดและล้างพิษ)', buy: () => { potions += 2; updateBottomHUD(); } },
+      { title: '🌀 ยันต์สะกดคำสาป', cost: 50, desc: 'ลดค่า Entropy ลง 40% เพื่อให้ศัตรูคลั่งน้อยลง', buy: () => { entropy = Math.max(0, entropy - 40); updateBottomHUD(); } },
+      { title: '🛡️ เกราะ Warden Vest', cost: 120, desc: 'เพิ่ม Max HP +120 และฟื้นเลือดเต็มหลอดทันที', buy: () => {
+        const hpTxt = document.getElementById('m1-hp-txt');
+        const hpBar = document.getElementById('m1-hp-bar');
+        const parts = hpTxt.textContent.split('/').map(s => parseInt(s.trim(), 10));
+        const newMax = parts[1] + 120;
+        hpTxt.textContent = `${newMax} / ${newMax}`;
+        hpBar.style.width = '100%';
+      }}
+    ];
+
+    container.innerHTML = '';
+    items.forEach((it) => {
+      const div = document.createElement('div');
+      div.className = 'm2-card';
+      div.innerHTML = `<div style="font-size:11px;color:#fbbf24;font-weight:800;">ราคา ${it.cost} Marks</div>
+        <h3 style="margin:8px 0;font-size:15px;">${it.title}</h3>
+        <p style="font-size:12px;color:#cbd5e1;">${it.desc}</p>`;
+      div.onclick = () => {
+        const marksEl = document.getElementById('m1-marks');
+        const curMarks = parseInt(marksEl.textContent, 10);
+        if (curMarks >= it.cost) {
+          marksEl.textContent = curMarks - it.cost;
+          it.buy();
+          overlay.style.display = 'none';
+        } else {
+          alert('Marks ไม่พอซื้อไอเทมนี้!');
+        }
+      };
+      container.appendChild(div);
+    });
+    overlay.style.display = 'flex';
+  };
+
+  updateBottomHUD();
+})();
+</script>
 </body>
 </html>
