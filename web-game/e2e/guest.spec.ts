@@ -15,6 +15,22 @@ test('Guest starts at the site root, walks through the gate and returns to the g
   await expect(page.getByRole('heading',{name:'Guild Hall',exact:true})).toBeVisible()
 })
 
+test('Guest walks to the Forge and clicks to see all 11 upgrades', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#stage canvas')).toBeVisible()
+  const interact=page.getByRole('button',{name:/Use Guild Forge/})
+  await page.keyboard.down('KeyW')
+  await page.keyboard.down('KeyD')
+  try { await expect(interact).toBeVisible({timeout:16_000}) }
+  finally {
+    await page.keyboard.up('KeyW')
+    await page.keyboard.up('KeyD')
+  }
+  await interact.click()
+  await expect(page.getByRole('heading',{name:'Guild Forge',exact:true})).toBeVisible()
+  await expect(page.locator('#forge-items button')).toHaveCount(11)
+})
+
 test('old share URL redirects to the main playable route with its seed', async ({ page }) => {
   await page.goto('/play/?seed=00000051&v=1')
   await expect(page).toHaveURL(/\/?\?seed=00000051&v=1$/)
