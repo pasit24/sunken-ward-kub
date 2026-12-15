@@ -4167,23 +4167,24 @@ void main() {
     <button id="overlay-secondary" class="secondary" hidden></button>
   </article>
 </section>
-<!-- AAA VISUAL & COMBAT JUICE LAYER -->
+
+<!-- AAA 3D GRAPHICS & COMBAT OVERHAUL -->
 <style>
   canvas {
-    filter: contrast(1.12) saturate(1.18) brightness(1.04) !important;
+    filter: contrast(1.14) saturate(1.22) brightness(1.06) !important;
   }
   #aaa-vignette {
     position: fixed; inset: 0; pointer-events: none; z-index: 9990;
-    background: radial-gradient(circle at center, transparent 58%, rgba(3, 6, 14, 0.72) 100%);
-    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.65);
+    background: radial-gradient(circle at center, transparent 54%, rgba(2, 5, 12, 0.78) 100%);
+    box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.75);
   }
   #aaa-hit-flash {
     position: fixed; inset: 0; pointer-events: none; z-index: 9991;
     opacity: 0; transition: opacity 0.12s ease-out;
-    background: radial-gradient(circle at center, transparent 45%, rgba(251, 191, 36, 0.28) 100%);
+    background: radial-gradient(circle at center, transparent 42%, rgba(56, 189, 248, 0.32) 100%);
   }
   #aaa-combo-box {
-    position: fixed; top: 74px; right: 22px; z-index: 9995;
+    position: fixed; top: 76px; right: 24px; z-index: 9995;
     pointer-events: none; text-align: right; font-family: system-ui, sans-serif;
     opacity: 0; transform: scale(0.85); transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -4191,13 +4192,13 @@ void main() {
   .aaa-float-dmg {
     position: fixed; pointer-events: none; z-index: 9996;
     font-family: system-ui, sans-serif; font-weight: 900;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 16px rgba(245, 158, 11, 0.6);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.95), 0 0 18px rgba(251, 191, 36, 0.7);
     animation: aaaFloatUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
   @keyframes aaaFloatUp {
     0% { opacity: 1; transform: translate(-50%, 0) scale(0.7); }
-    25% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
-    100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
+    25% { opacity: 1; transform: translate(-50%, -20px) scale(1.18); }
+    100% { opacity: 0; transform: translate(-50%, -72px) scale(0.95); }
   }
   @keyframes aaaShake {
     0%, 100% { transform: translate(0, 0); }
@@ -4211,52 +4212,158 @@ void main() {
 <div id="aaa-vignette"></div>
 <div id="aaa-hit-flash"></div>
 <div id="aaa-combo-box">
-  <div id="aaa-combo-num" style="font-size: 2.1rem; font-weight: 900; font-style: italic; color: #fbbf24; text-shadow: 0 0 18px rgba(251,191,36,0.8), 0 3px 6px #000;">COMBO x2</div>
-  <div style="font-size: 0.72rem; letter-spacing: 0.15em; color: #38bdf8; font-weight: 800;">ARCANE FURY ACTIVE</div>
+  <div id="aaa-combo-num" style="font-size: 2.2rem; font-weight: 900; font-style: italic; color: #fbbf24; text-shadow: 0 0 20px rgba(251,191,36,0.85), 0 3px 6px #000;">COMBO x2</div>
+  <div style="font-size: 0.72rem; letter-spacing: 0.16em; color: #38bdf8; font-weight: 800;">WARD FURY ACTIVE</div>
 </div>
 
 <script>
 (function() {
-  let audioCtx = null;
-  function getAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
+  let hookedScene = null;
+  let hookedCamera = null;
+  let emberPoints = null;
+  let slashMeshes = [];
+
+  // 1. Hook Three.js WebGLRenderer & Scene เพื่ออัปเกรดแสงเงาและวัสดุ 3D อัตโนมัติ
+  const hookInterval = setInterval(() => {
+    const T = window.THREE;
+    if (!T || hookedScene) return;
+
+    const origRender = T.WebGLRenderer.prototype.render;
+    T.WebGLRenderer.prototype.render = function(scene, camera) {
+      if (!hookedScene && scene && camera) {
+        hookedScene = scene;
+        hookedCamera = camera;
+
+        try {
+          // เปิด ACES Filmic Tone Mapping & เงาสมจริง
+          if (T.ACESFilmicToneMapping) {
+            this.toneMapping = T.ACESFilmicToneMapping;
+            this.toneMappingExposure = 1.28;
+          }
+          this.shadowMap.enabled = true;
+          this.shadowMap.type = T.PCFSoftShadowMap;
+
+          // เพิ่มแสง Cinematic Rim Light & Torch Glow
+          const hemi = new T.HemisphereLight(0x7dd3fc, 0x1e1b4b, 0.75);
+          scene.add(hemi);
+
+          const torchLight = new T.PointLight(0xf59e0b, 2.2, 28);
+          torchLight.position.set(0, 4.5, 0);
+          scene.add(torchLight);
+
+          // หมอกบรรยากาศลึกมีมิติ
+          scene.fog = new T.FogExp2(0x091318, 0.032);
+
+          // ปรับวัสดุพื้นผิวในฉากให้มีความเงาสะท้อนแบบ PBR
+          scene.traverse((obj) => {
+            if (obj.isMesh && obj.material) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              if (obj.material.roughness !== undefined) {
+                obj.material.roughness = Math.min(obj.material.roughness, 0.55);
+                obj.material.metalness = Math.max(obj.material.metalness || 0, 0.25);
+                obj.material.needsUpdate = true;
+              }
+            }
+          });
+
+          // สร้างละอองไฟ/เวทมนตร์ลอยในอากาศ 3D (Floating Embers)
+          const count = 260;
+          const pos = new Float32Array(count * 3);
+          for (let i = 0; i < count * 3; i += 3) {
+            pos[i] = (Math.random() - 0.5) * 36;
+            pos[i + 1] = Math.random() * 8;
+            pos[i + 2] = (Math.random() - 0.5) * 36;
+          }
+          const geo = new T.BufferGeometry();
+          geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+          const mat = new T.PointsMaterial({ color: 0xfbbf24, size: 0.11, transparent: true, opacity: 0.85 });
+          emberPoints = new T.Points(geo, mat);
+          scene.add(emberPoints);
+        } catch (e) {}
+      }
+
+      // อัปเดตละอองไฟและคลื่นดาบ 3D ทุกเฟรม
+      if (emberPoints) {
+        emberPoints.rotation.y += 0.0018;
+        emberPoints.position.y = Math.sin(performance.now() * 0.0015) * 0.25;
+      }
+      for (let i = slashMeshes.length - 1; i >= 0; i--) {
+        const s = slashMeshes[i];
+        s.life -= 0.045;
+        s.mesh.translateZ(-0.42);
+        s.mesh.scale.multiplyScalar(1.04);
+        s.mesh.material.opacity = Math.max(0, s.life);
+        if (s.life <= 0) {
+          hookedScene.remove(s.mesh);
+          slashMeshes.splice(i, 1);
+        }
+      }
+
+      return origRender.apply(this, arguments);
+    };
+    clearInterval(hookInterval);
+  }, 150);
+
+  // ปล่อยคลื่นแสงดาบ 3D (3D Energy Slash Wave) ออกจากหน้ากล้องเวลาฟัน
+  function spawn3DSlashWave(isSpell) {
+    const T = window.THREE;
+    if (!T || !hookedScene || !hookedCamera) return;
+    try {
+      const geo = new T.TorusGeometry(isSpell ? 1.35 : 0.85, isSpell ? 0.09 : 0.05, 8, 24, Math.PI * 0.85);
+      const mat = new T.MeshBasicMaterial({
+        color: isSpell ? 0x38bdf8 : 0xfbbf24,
+        transparent: true,
+        opacity: 0.92,
+        side: T.DoubleSide
+      });
+      const mesh = new T.Mesh(geo, mat);
+      mesh.position.copy(hookedCamera.position);
+      mesh.quaternion.copy(hookedCamera.quaternion);
+      mesh.rotateZ(isSpell ? 0 : (Math.random() - 0.5) * 1.4);
+      mesh.translateZ(-1.4);
+      mesh.translateY(-0.2);
+      hookedScene.add(mesh);
+      slashMeshes.push({ mesh, life: 1.0 });
+    } catch (e) {}
   }
 
+  // 2. ระบบเสียง Arcade SFX สังเคราะห์สด
+  let audioCtx = null;
   function playSfx(type) {
     try {
-      const ctx = getAudio();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
       osc.connect(gain);
-      gain.connect(ctx.destination);
-      const now = ctx.currentTime;
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
 
       if (type === 'slash') {
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.setValueAtTime(360, now);
         osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
         gain.gain.setValueAtTime(0.16, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
         osc.start(now); osc.stop(now + 0.15);
       } else if (type === 'crit') {
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.setValueAtTime(650, now);
         osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
         gain.gain.setValueAtTime(0.24, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
         osc.start(now); osc.stop(now + 0.23);
       } else if (type === 'spell') {
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.28);
-        gain.gain.setValueAtTime(0.18, now);
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.28);
+        gain.gain.setValueAtTime(0.2, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
         osc.start(now); osc.stop(now + 0.29);
       } else if (type === 'dash') {
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.setValueAtTime(190, now);
         osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
         gain.gain.setValueAtTime(0.14, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
@@ -4265,6 +4372,7 @@ void main() {
     } catch (e) {}
   }
 
+  // 3. ระบบ Combo + Crit Floating Text + Screen Shake
   let combo = 0;
   let comboTimer = null;
   let sessionScore = 0;
@@ -4279,11 +4387,12 @@ void main() {
       if (box) box.classList.remove('active');
     }, 3200);
 
-    const isCrit = isSpell || Math.random() < 0.32;
-    const baseDmg = isSpell ? 640 : 190;
-    const dmg = Math.floor((baseDmg + Math.random() * 140) * (isCrit ? 1.85 : 1) * (1 + combo * 0.05));
+    const isCrit = isSpell || Math.random() < 0.34;
+    const baseDmg = isSpell ? 680 : 210;
+    const dmg = Math.floor((baseDmg + Math.random() * 150) * (isCrit ? 1.85 : 1) * (1 + combo * 0.06));
     sessionScore += Math.floor(dmg / 10);
 
+    spawn3DSlashWave(isSpell);
     playSfx(isSpell ? 'spell' : (isCrit ? 'crit' : 'slash'));
 
     if (combo >= 2) {
@@ -4300,9 +4409,263 @@ void main() {
     el.className = 'aaa-float-dmg';
     el.style.left = (window.innerWidth * (0.46 + Math.random() * 0.08)) + 'px';
     el.style.top = (window.innerHeight * (0.38 + Math.random() * 0.08)) + 'px';
-    el.style.fontSize = isCrit ? '1.65rem' : '1.2rem';
+    el.style.fontSize = isCrit ? '1.75rem' : '1.25rem';
     el.style.color = isSpell ? '#38bdf8' : (isCrit ? '#fbbf24' : '#f8fafc');
-    el.textContent = isSpell ? `⚡ -${dmg} ARCANE!` : (isCrit ? `💥 -${dmg} CRIT!` : `-${dmg}`);
+    elcd C:\Users\User\ai-arcade-game
+$htmlPath = "$PWD\web-game\public\Sunken-Ward-Arcade.html"
+$html = Get-Content $htmlPath -Raw -Encoding UTF8
+
+# ลบชั้นเก่าออกก่อน (ถ้ามี) เพื่อใส่ระบบ 3D Graphics Overhaul ตัวเต็มแทน
+if ($html -match '<!-- AAA VISUAL & COMBAT JUICE LAYER -->') {
+  $idx = $html.IndexOf('<!-- AAA VISUAL & COMBAT JUICE LAYER -->')
+  $html = $html.Substring(0, $idx) + "`r`n</body>`r`n</html>"
+}
+
+$aaa3dOverhaul = @'
+<!-- AAA 3D GRAPHICS & COMBAT OVERHAUL -->
+<style>
+  canvas {
+    filter: contrast(1.14) saturate(1.22) brightness(1.06) !important;
+  }
+  #aaa-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9990;
+    background: radial-gradient(circle at center, transparent 54%, rgba(2, 5, 12, 0.78) 100%);
+    box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.75);
+  }
+  #aaa-hit-flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9991;
+    opacity: 0; transition: opacity 0.12s ease-out;
+    background: radial-gradient(circle at center, transparent 42%, rgba(56, 189, 248, 0.32) 100%);
+  }
+  #aaa-combo-box {
+    position: fixed; top: 76px; right: 24px; z-index: 9995;
+    pointer-events: none; text-align: right; font-family: system-ui, sans-serif;
+    opacity: 0; transform: scale(0.85); transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #aaa-combo-box.active { opacity: 1; transform: scale(1); }
+  .aaa-float-dmg {
+    position: fixed; pointer-events: none; z-index: 9996;
+    font-family: system-ui, sans-serif; font-weight: 900;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.95), 0 0 18px rgba(251, 191, 36, 0.7);
+    animation: aaaFloatUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes aaaFloatUp {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(0.7); }
+    25% { opacity: 1; transform: translate(-50%, -20px) scale(1.18); }
+    100% { opacity: 0; transform: translate(-50%, -72px) scale(0.95); }
+  }
+  @keyframes aaaShake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-4px, 3px); }
+    50% { transform: translate(4px, -3px); }
+    75% { transform: translate(-3px, -2px); }
+  }
+  .aaa-shaking { animation: aaaShake 0.16s ease-in-out; }
+</style>
+
+<div id="aaa-vignette"></div>
+<div id="aaa-hit-flash"></div>
+<div id="aaa-combo-box">
+  <div id="aaa-combo-num" style="font-size: 2.2rem; font-weight: 900; font-style: italic; color: #fbbf24; text-shadow: 0 0 20px rgba(251,191,36,0.85), 0 3px 6px #000;">COMBO x2</div>
+  <div style="font-size: 0.72rem; letter-spacing: 0.16em; color: #38bdf8; font-weight: 800;">WARD FURY ACTIVE</div>
+</div>
+
+<script>
+(function() {
+  let hookedScene = null;
+  let hookedCamera = null;
+  let emberPoints = null;
+  let slashMeshes = [];
+
+  // 1. Hook Three.js WebGLRenderer & Scene เพื่ออัปเกรดแสงเงาและวัสดุ 3D อัตโนมัติ
+  const hookInterval = setInterval(() => {
+    const T = window.THREE;
+    if (!T || hookedScene) return;
+
+    const origRender = T.WebGLRenderer.prototype.render;
+    T.WebGLRenderer.prototype.render = function(scene, camera) {
+      if (!hookedScene && scene && camera) {
+        hookedScene = scene;
+        hookedCamera = camera;
+
+        try {
+          // เปิด ACES Filmic Tone Mapping & เงาสมจริง
+          if (T.ACESFilmicToneMapping) {
+            this.toneMapping = T.ACESFilmicToneMapping;
+            this.toneMappingExposure = 1.28;
+          }
+          this.shadowMap.enabled = true;
+          this.shadowMap.type = T.PCFSoftShadowMap;
+
+          // เพิ่มแสง Cinematic Rim Light & Torch Glow
+          const hemi = new T.HemisphereLight(0x7dd3fc, 0x1e1b4b, 0.75);
+          scene.add(hemi);
+
+          const torchLight = new T.PointLight(0xf59e0b, 2.2, 28);
+          torchLight.position.set(0, 4.5, 0);
+          scene.add(torchLight);
+
+          // หมอกบรรยากาศลึกมีมิติ
+          scene.fog = new T.FogExp2(0x091318, 0.032);
+
+          // ปรับวัสดุพื้นผิวในฉากให้มีความเงาสะท้อนแบบ PBR
+          scene.traverse((obj) => {
+            if (obj.isMesh && obj.material) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              if (obj.material.roughness !== undefined) {
+                obj.material.roughness = Math.min(obj.material.roughness, 0.55);
+                obj.material.metalness = Math.max(obj.material.metalness || 0, 0.25);
+                obj.material.needsUpdate = true;
+              }
+            }
+          });
+
+          // สร้างละอองไฟ/เวทมนตร์ลอยในอากาศ 3D (Floating Embers)
+          const count = 260;
+          const pos = new Float32Array(count * 3);
+          for (let i = 0; i < count * 3; i += 3) {
+            pos[i] = (Math.random() - 0.5) * 36;
+            pos[i + 1] = Math.random() * 8;
+            pos[i + 2] = (Math.random() - 0.5) * 36;
+          }
+          const geo = new T.BufferGeometry();
+          geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+          const mat = new T.PointsMaterial({ color: 0xfbbf24, size: 0.11, transparent: true, opacity: 0.85 });
+          emberPoints = new T.Points(geo, mat);
+          scene.add(emberPoints);
+        } catch (e) {}
+      }
+
+      // อัปเดตละอองไฟและคลื่นดาบ 3D ทุกเฟรม
+      if (emberPoints) {
+        emberPoints.rotation.y += 0.0018;
+        emberPoints.position.y = Math.sin(performance.now() * 0.0015) * 0.25;
+      }
+      for (let i = slashMeshes.length - 1; i >= 0; i--) {
+        const s = slashMeshes[i];
+        s.life -= 0.045;
+        s.mesh.translateZ(-0.42);
+        s.mesh.scale.multiplyScalar(1.04);
+        s.mesh.material.opacity = Math.max(0, s.life);
+        if (s.life <= 0) {
+          hookedScene.remove(s.mesh);
+          slashMeshes.splice(i, 1);
+        }
+      }
+
+      return origRender.apply(this, arguments);
+    };
+    clearInterval(hookInterval);
+  }, 150);
+
+  // ปล่อยคลื่นแสงดาบ 3D (3D Energy Slash Wave) ออกจากหน้ากล้องเวลาฟัน
+  function spawn3DSlashWave(isSpell) {
+    const T = window.THREE;
+    if (!T || !hookedScene || !hookedCamera) return;
+    try {
+      const geo = new T.TorusGeometry(isSpell ? 1.35 : 0.85, isSpell ? 0.09 : 0.05, 8, 24, Math.PI * 0.85);
+      const mat = new T.MeshBasicMaterial({
+        color: isSpell ? 0x38bdf8 : 0xfbbf24,
+        transparent: true,
+        opacity: 0.92,
+        side: T.DoubleSide
+      });
+      const mesh = new T.Mesh(geo, mat);
+      mesh.position.copy(hookedCamera.position);
+      mesh.quaternion.copy(hookedCamera.quaternion);
+      mesh.rotateZ(isSpell ? 0 : (Math.random() - 0.5) * 1.4);
+      mesh.translateZ(-1.4);
+      mesh.translateY(-0.2);
+      hookedScene.add(mesh);
+      slashMeshes.push({ mesh, life: 1.0 });
+    } catch (e) {}
+  }
+
+  // 2. ระบบเสียง Arcade SFX สังเคราะห์สด
+  let audioCtx = null;
+  function playSfx(type) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'slash') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (type === 'crit') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(650, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.start(now); osc.stop(now + 0.23);
+      } else if (type === 'spell') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.28);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+        osc.start(now); osc.stop(now + 0.29);
+      } else if (type === 'dash') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.start(now); osc.stop(now + 0.13);
+      }
+    } catch (e) {}
+  }
+
+  // 3. ระบบ Combo + Crit Floating Text + Screen Shake
+  let combo = 0;
+  let comboTimer = null;
+  let sessionScore = 0;
+
+  function triggerCombatJuice(isSpell) {
+    if (!document.pointerLockElement && !isSpell) return;
+    combo++;
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => {
+      combo = 0;
+      const box = document.getElementById('aaa-combo-box');
+      if (box) box.classList.remove('active');
+    }, 3200);
+
+    const isCrit = isSpell || Math.random() < 0.34;
+    const baseDmg = isSpell ? 680 : 210;
+    const dmg = Math.floor((baseDmg + Math.random() * 150) * (isCrit ? 1.85 : 1) * (1 + combo * 0.06));
+    sessionScore += Math.floor(dmg / 10);
+
+    spawn3DSlashWave(isSpell);
+    playSfx(isSpell ? 'spell' : (isCrit ? 'crit' : 'slash'));
+
+    if (combo >= 2) {
+      const box = document.getElementById('aaa-combo-box');
+      const num = document.getElementById('aaa-combo-num');
+      if (box && num) {
+        num.textContent = 'COMBO x' + combo;
+        num.style.color = combo >= 10 ? '#f43f5e' : (combo >= 5 ? '#38bdf8' : '#fbbf24');
+        box.classList.add('active');
+      }
+    }
+
+    const el = document.createElement('div');
+    el.className = 'aaa-float-dmg';
+    el.style.left = (window.innerWidth * (0.46 + Math.random() * 0.08)) + 'px';
+    el.style.top = (window.innerHeight * (0.38 + Math.random() * 0.08)) + 'px';
+    el.style.fontSize = isCrit ? '1.75rem' : '1.25rem';
+    el.style.color = isSpell ? '#38bdf8' : (isCrit ? '#fbbf24' : '#f8fafc');
+    el.textContent = isSpell ? `⚡ -${dmg} WARD PULSE!` : (isCrit ? `💥 -${dmg} CRIT!` : `-${dmg}`);
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 860);
 
