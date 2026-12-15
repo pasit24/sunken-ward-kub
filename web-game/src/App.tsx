@@ -7,7 +7,6 @@ const SUNKEN_WARD_CONTRACT = '0xB6210E4BB411635f9bfE446C623098C1dE3A6FB2' as `0x
 const USDT_KUB_ADDRESS = '0x7d984C24d2499D840eB3b7016077164e15E5faA6' as `0x${string}`;
 
 const SUNKEN_WARD_ABI = parseAbi([
-  'function recordDungeonRun(uint256 floor, uint256 score) external',
   'function openDungeonChest() external returns (uint256 tier, string item)',
   'function balanceOf(address account) view returns (uint256)',
   'function bestFloor(address player) view returns (uint256)',
@@ -128,17 +127,13 @@ export default function App() {
     }
   };
 
-  const callContractAction = async (mode: 'SAVE_SCORE' | 'DURIAN_CHEST') => {
+  const openLegacyChest = async () => {
     if (!kubAddress) return connectKubWallet();
     const eth = (window as any).ethereum;
     setLoadingTx(true);
     try {
       const gasPriceHex = await eth.request({ method: 'eth_gasPrice' });
-      const demoFloor = BigInt(Math.max(1, liveFloor, onChainBestFloor + 1));
-      const demoScore = BigInt(liveScore > 0 ? liveScore : (onChainBestScore || 0) + 500);
-      const data = mode === 'SAVE_SCORE'
-        ? encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'recordDungeonRun', args: [demoFloor, demoScore] })
-        : encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'openDungeonChest' });
+      const data = encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'openDungeonChest' });
 
       const txHash = await eth.request({
         method: 'eth_sendTransaction',
@@ -146,9 +141,7 @@ export default function App() {
       });
 
       setKubTxHash(txHash);
-      setStatusMsg(mode === 'SAVE_SCORE'
-        ? '⛓️ บันทึกสถิติขึ้น KUB Smart Contract & รับเหรียญ $SWARD สำเร็จ!'
-        : '🎲 เปิดหีบสุ่มอาวุธ Durian Entropy บน KUB Smart Contract สำเร็จ!');
+      setStatusMsg('ส่งคำขอเปิดหีบ Legacy Testnet แล้ว ดูผลใน KUB Scan');
       setTimeout(() => refreshOnChainStats(kubAddress), 3500);
       setTimeout(() => refreshOnChainStats(kubAddress), 7000);
     } catch (e: any) {
@@ -225,7 +218,7 @@ export default function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px', background: 'linear-gradient(135deg, rgba(251,191,36,0.16), rgba(249,115,22,0.08))', border: '1px solid rgba(251,191,36,0.4)', padding: '5px 11px', borderRadius: '8px' }}>
             <Flame size={17} color="#fbbf24" />
             <span style={{ fontWeight: 900, letterSpacing: '0.06em', color: '#fde68a', fontSize: '0.92rem' }}>SUNKEN WARD</span>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, background: '#10b981', color: '#022c22', padding: '1px 6px', borderRadius: '4px' }}>KUB EDITION</span>
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, background: '#10b981', color: '#022c22', padding: '1px 6px', borderRadius: '4px' }}>LEGACY TESTNET</span>
           </div>
 
           <a href={`https://testnet.kubscan.com/address/${SUNKEN_WARD_CONTRACT}`} target="_blank" rel="noreferrer" style={{ fontSize: '0.74rem', color: '#94a3b8', textDecoration: 'none', borderBottom: '1px dashed #475569' }}>
@@ -246,11 +239,11 @@ export default function App() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '7px' }}>
-          <button className="aaa-btn" onClick={() => callContractAction('SAVE_SCORE')} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', border: '1px solid #38bdf8', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Coins size={14} /> บันทึก & รับ $SWARD
+          <button className="aaa-btn" disabled title="Requires a server-verified run" style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', border: '1px solid #38bdf8', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Coins size={14} /> Ward Marks · รอระบบตรวจรอบ
           </button>
-          <button className="aaa-btn" onClick={() => callContractAction('DURIAN_CHEST')} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)', color: '#fff', border: '1px solid #a78bfa', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Sparkles size={14} /> เปิดหีบ Durian
+          <button className="aaa-btn" onClick={openLegacyChest} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)', color: '#fff', border: '1px solid #a78bfa', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Sparkles size={14} /> หีบ Legacy Testnet
           </button>
           <button className="aaa-btn" onClick={unlockVipRelicUSDT} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', border: '1px solid #34d399', padding: '6px 11px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
             💵 USDT Relic
@@ -272,6 +265,9 @@ export default function App() {
             {kubAddress ? `${kubAddress.slice(0, 6)}...${kubAddress.slice(-4)}` : 'Connect KUB'}
           </button>
 
+          <a className="aaa-btn" href="/" style={{ background: '#e4b66d', border: '1px solid #f6d795', color: '#21160a', padding: '6px 11px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, display: 'inline-flex', gap: '5px', alignItems: 'center', textDecoration: 'none' }}>
+            <Flame size={14} /> เล่นแบบ Guest
+          </a>
           <a href="/Sunken-Ward-Arcade.html" target="_blank" rel="noreferrer" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', padding: '6px 8px', borderRadius: '8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', textDecoration: 'none' }} title="เปิดเกมเต็มจอแท็บใหม่">
             <Maximize2 size={14} />
           </a>

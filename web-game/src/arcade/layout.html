@@ -1,0 +1,110 @@
+<div id="stage" aria-label="First person dungeon"></div>
+<section id="station-panel" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="station-name" hidden>
+  <article class="modal station-window">
+    <header class="station-heading">
+      <div><p class="eyebrow">ADVENTURERS’ GUILD</p><h2 id="station-name"></h2></div>
+      <button id="station-close" class="icon-button" aria-label="Close panel">✕</button>
+    </header>
+    <div id="station-registrar" hidden>
+      <p id="guild-account"></p><button id="guild-auth" class="primary">Connect wallet</button><div id="guild-history"></div>
+      <p><a href="/testnet/">Open the legacy KUB Testnet demo ↗</a></p>
+    </div>
+    <div id="station-forge" hidden>
+      <p>Spend Marks on upgrades for your next run.</p>
+      <ul id="forge-items" aria-label="Forge upgrades"></ul>
+    </div>
+    <div id="station-board" hidden>
+      <p id="quest-status"></p><button id="quest-accept" class="primary">Accept daily quest</button><h3>Verified runs</h3><label>Dungeon <select id="board-mode"><option value="ward">The Ward</option><option value="deep">Deep Ward</option></select></label><ol id="guild-board"></ol>
+      <h3>Local run record</h3>
+      <p class="record">Personal best <strong id="best">0</strong></p>
+    </div>
+    <div id="station-market" hidden><div id="market-items" class="market-items"></div><h3>Recent sales</h3><div id="market-sales"></div></div><p id="guild-status" role="status"></p>
+  </article>
+</section>
+<section id="hud" class="in-hall" aria-label="Game controls">
+  <header id="hall-heading" class="hall-only">
+    <p class="eyebrow">THE SUNKEN WARD</p>
+    <h1>Guild Hall</h1>
+    <p id="hall-member">Guest</p>
+  </header>
+  <div id="hall-online" class="hall-only"><button id="share-game" class="secondary">Share game</button><p id="guild-presence"></p><p id="challenge-state" hidden></p></div>
+  <div id="hall-actions" class="hall-only">
+    <p id="hall-directions">Ward ahead · Registrar left · Forge and Market right</p>
+    <p id="hall-hint" class="desktop">WASD to walk · Click to look · E to interact</p>
+    <p class="mobile">Left thumb to walk · Drag right to look</p>
+    <button id="interact" class="primary" hidden></button>
+  </div>
+  <header class="hud-top"><div><span class="eyebrow">FLOOR <span id="floor">01</span> / 03</span><strong id="room">The Breach</strong></div><div class="hud-right"><span id="timer">0:00</span><button id="pause" class="icon-button" aria-label="Pause">Ⅱ</button></div></header>
+  <div id="objective" role="status">Clear the chamber</div>
+  <button id="loadout-open" class="secondary" hidden>Manage skills</button>
+  <button id="chest-near" class="secondary extract" hidden>Inspect chest</button>
+  <button id="merchant" class="secondary" hidden>Heal · 5 Gold</button>
+  <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="touch" hidden>
+    <div id="move" aria-label="Movement joystick"><div id="stick"></div><span aria-hidden="true">Move</span></div>
+    <div id="look" aria-label="Drag to look"><span aria-hidden="true">Drag to look</span></div>
+  </div>
+  <section id="compare" class="compare" aria-label="Compare weapons" hidden>
+    <div id="compare-stats"></div><button id="equip" class="primary">Equip · E</button><button id="leave" class="secondary">Keep current · F</button>
+  </section>
+  <footer class="hud-bottom">
+    <div class="health">
+      <div><span>VITALITY</span><strong id="health-text">100 / 100</strong></div><progress id="health" max="100" value="100"></progress>
+      <p id="weapon-name"></p><div><strong id="class-label">Wanderer</strong><span id="mana-state"></span></div>
+      <small id="spell-list"></small>
+      <section class="level-meter" aria-label="Level progress">
+        <div><strong id="level-label">LV. 1</strong><span id="xp-text">0 / 20 XP</span></div>
+        <progress id="xp" max="20" value="0" aria-label="XP to next level" aria-describedby="xp-text"></progress>
+      </section>
+    </div>
+    <div id="skill" class="skill" aria-label="Automatic skill: Ward Pulse"><span class="skill-icon" aria-hidden="true">✷</span><span>Ward Pulse <small id="skill-state">AUTO · Ready</small></span></div>
+  </footer>
+</section>
+
+<section id="overlay" class="screen overlay" hidden>
+  <article class="modal">
+    <p class="eyebrow" id="overlay-kicker"></p>
+    <h2 id="overlay-title"></h2>
+    <div id="overlay-body"></div><p id="claim-status" role="status"></p>
+    <button id="overlay-primary" class="primary"></button>
+    <button id="overlay-secondary" class="secondary" hidden></button>
+    <button id="share-run" class="secondary" hidden>Share this run</button>
+  </article>
+</section>
+<section id="level-screen" class="screen overlay reward-screen" role="dialog" aria-modal="true" aria-labelledby="level-title" hidden>
+  <article class="reward-panel">
+    <h2 id="level-title">Level up</h2>
+    <div id="perk-choices" class="reward-grid"></div>
+  </article>
+</section>
+<section id="loadout-screen" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title" hidden>
+  <article class="modal">
+    <h2 id="loadout-title">Skill loadout</h2>
+    <p id="loadout-count"></p>
+    <div id="loadout-list"></div>
+    <button id="loadout-close" class="secondary">Continue</button>
+  </article>
+</section>
+<section id="chest-screen" class="screen overlay reward-screen" role="dialog" aria-modal="true" aria-labelledby="chest-title" hidden>
+  <article class="reward-panel">
+    <h2 id="chest-title"></h2>
+    <div id="chest-choices" class="reward-grid"></div>
+    <footer class="reward-actions">
+      <button id="chest-close" class="text-button" type="button">Leave chest</button>
+      <button id="chest-pay" class="primary" type="button" hidden></button>
+    </footer>
+  </article>
+</section>
+<section id="share-panel" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden>
+  <article class="modal">
+    <h2 id="share-title">Share link</h2>
+    <p id="share-detail"></p>
+    <label for="share-link">Playable link</label>
+    <input id="share-link" readonly>
+    <p id="share-status" role="status"></p>
+    <button id="copy-link" class="primary">Copy link</button>
+    <button id="native-share" class="secondary" hidden>Share to an app</button>
+    <button id="share-close" class="secondary">Close</button>
+  </article>
+</section>

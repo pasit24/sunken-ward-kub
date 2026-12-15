@@ -1,11 +1,15 @@
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, searchForWorkspaceRoot } from 'vite'
 
-// https://vite.dev/config/
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
+  devtools: { apply: 'serve' },
   plugins: [react()],
+  server: { fs: { allow: [searchForWorkspaceRoot(here('./')), here('../packages/game-core/')] } },
+  build: {
+    rolldownOptions: {
+      input: { index: here('./index.html'), play: here('./play/index.html'), testnet: here('./testnet/index.html') },
+    },
+  },
 })

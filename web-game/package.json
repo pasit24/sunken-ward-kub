@@ -7,16 +7,20 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:core": "tsc -p ../packages/game-core/tsconfig.json && node --test ../packages/game-core/test/*.test.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@solana/web3.js": "^3.2.1",
     "lucide-react": "^1.92.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "0.184.0",
     "viem": "^2.58.13"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

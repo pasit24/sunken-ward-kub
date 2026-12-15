@@ -1,0 +1,1 @@
+{"name":"sunken-ward-api","private":true,"type":"module","scripts":{"start":"node --env-file-if-exists=.env src/http.mjs","test":"node --test test/*.test.mjs"},"dependencies":{"@electric-sql/pglite":"0.6.3","pg":"8.23.1","viem":"2.58.13"}}
