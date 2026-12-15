@@ -1,4 +1,6 @@
 (function() {
+  if (!document.currentScript?.hasAttribute('data-legacy-combat')) return;
+
   // ป้องกัน HUD ซ้อนทับ 2 ชั้นหากรันอยู่ใน iframe (ให้แสดงเฉพาะชั้นเกมหลักหรือหน้าเดี่ยว)
   if (window.__hardcoreActionClean) return;
   window.__hardcoreActionClean = true;
