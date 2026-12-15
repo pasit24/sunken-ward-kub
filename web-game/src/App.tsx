@@ -25,6 +25,19 @@ export default function App() {
   const [onChainBestFloor, setOnChainBestFloor] = useState(0);
   const [onChainBestScore, setOnChainBestScore] = useState(0);
   const [totalChainRuns, setTotalChainRuns] = useState(0);
+  const [liveScore, setLiveScore] = useState(0);
+  const [liveFloor, setLiveFloor] = useState(1);
+
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === 'SUNKEN_WARD_STATS') {
+        if (e.data.score > 0) setLiveScore(e.data.score);
+        if (e.data.floor > 0) setLiveFloor(e.data.floor);
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
   const [statusMsg, setStatusMsg] = useState('พร้อมเล่น Sunken Ward Arcade + KUB Chain Testnet');
   const [kubTxHash, setKubTxHash] = useState('');
   const [usdtTxHash, setUsdtTxHash] = useState('');
@@ -99,8 +112,8 @@ export default function App() {
     setLoadingTx(true);
     try {
       const gasPriceHex = await eth.request({ method: 'eth_gasPrice' });
-      const demoFloor = BigInt(Math.max(1, onChainBestFloor + 1));
-      const demoScore = BigInt((onChainBestScore || 0) + 500);
+      const demoFloor = BigInt(Math.max(1, liveFloor, onChainBestFloor + 1));
+      const demoScore = BigInt(liveScore > 0 ? liveScore : (onChainBestScore || 0) + 500);
       const data = mode === 'SAVE_SCORE'
         ? encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'recordDungeonRun', args: [demoFloor, demoScore] })
         : encodeFunctionData({ abi: SUNKEN_WARD_ABI, functionName: 'openDungeonChest' });
@@ -183,7 +196,7 @@ export default function App() {
           <a href={`https://testnet.kubscan.com/address/${SUNKEN_WARD_CONTRACT}`} target="_blank" rel="noreferrer" style={{ fontSize: '0.72rem', color: '#94a3b8', textDecoration: 'underline' }}>
             Contract: 0xB621...6FB2
           </a>
-          <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Runs: {totalChainRuns} | Best: B{onChainBestFloor} ({onChainBestScore})</span>
+          <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Live: B{liveFloor} ({liveScore} pts) | On-Chain Best: B{onChainBestFloor} ({onChainBestScore})</span>
           <button onClick={() => refreshOnChainStats()} style={{ background: '#1e293b', border: 'none', color: '#cbd5e1', padding: '3px 6px', borderRadius: '4px', cursor: 'pointer' }} title="Refresh On-Chain Stats">
             <RefreshCw size={12} />
           </button>

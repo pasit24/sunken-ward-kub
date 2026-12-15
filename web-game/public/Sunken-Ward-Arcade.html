@@ -4167,5 +4167,17 @@ void main() {
     <button id="overlay-secondary" class="secondary" hidden></button>
   </article>
 </section>
+<script>
+setInterval(() => {
+  try {
+    const text = document.body.innerText || '';
+    const scoreMatch = text.match(/SCORE[:\s]*([0-9,]+)/i);
+    const floorMatch = text.match(/(?:FLOOR|LEVEL|STAGE|WAVE)[:\s]*B?([0-9]+)/i);
+    const score = scoreMatch ? parseInt(scoreMatch[1].replace(/,/g, ''), 10) : 0;
+    const floor = floorMatch ? parseInt(floorMatch[1], 10) : 1;
+    window.parent.postMessage({ type: 'SUNKEN_WARD_STATS', score, floor }, '*');
+  } catch (e) {}
+}, 1500);
+</script>
 </body>
 </html>
