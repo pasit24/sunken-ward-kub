@@ -1,10 +1,24 @@
 {
-  "buildCommand": "cd web-game && npm install && npm run build",
-  "outputDirectory": "web-game/dist",
+  "framework": "vite",
+  "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/play", "destination": "/play/index.html" },
-    { "source": "/play/(.*)", "destination": "/play/index.html" },
-    { "source": "/testnet", "destination": "/testnet/index.html" },
-    { "source": "/testnet/(.*)", "destination": "/testnet/index.html" }
-  ]
+    {
+      "source": "/play",
+      "destination": "/play/index.html"
+    },
+    {
+      "source": "/play/(.*)",
+      "destination": "/play/index.html"
+    },
+    {
+      "source": "/testnet",
+      "destination": "/testnet/index.html"
+    },
+    {
+      "source": "/testnet/(.*)",
+      "destination": "/testnet/index.html"
+    }
+  ],
+  "installCommand": "if [ -f web-game/package.json ]; then npm ci --prefix web-game; else npm ci; fi",
+  "buildCommand": "if [ -f web-game/package.json ]; then npm run build --prefix web-game -- --outDir ../dist; else npm run build; fi"
 }
