@@ -265,6 +265,7 @@ export default function App() {
             {kubAddress ? `${kubAddress.slice(0, 6)}...${kubAddress.slice(-4)}` : 'Connect KUB'}
           </button>
 
+          <a className="aaa-btn" href="/play/" style={{ background: '#059669', border: '1px solid #34d399', color: '#fff', padding: '6px 11px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, display: 'inline-flex', gap: '5px', alignItems: 'center', textDecoration: 'none' }}>⚔️ โหมดใหม่ (Full System)</a>
           <a className="aaa-btn" href="/" style={{ background: '#e4b66d', border: '1px solid #f6d795', color: '#21160a', padding: '6px 11px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, display: 'inline-flex', gap: '5px', alignItems: 'center', textDecoration: 'none' }}>
             <Flame size={14} /> เล่นแบบ Guest
           </a>
@@ -300,7 +301,7 @@ export default function App() {
 
       {/* Main 3D Arcade Canvas */}
       <iframe
-        src="/Sunken-Ward-Arcade.html"
+        src="/play/"
         title="Sunken Ward Arcade Game"
         style={{ flex: 1, width: '100%', border: 'none', background: '#000' }}
       />
