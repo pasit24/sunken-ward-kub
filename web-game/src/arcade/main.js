@@ -532,7 +532,7 @@ function consumeEvents(now) {
 
   let pulsePart = 0;
   for (const event of game.events.splice(0)) {
-    if (event.type === 'room') showToast(event.index === 0 ? 'A duplicate blade lies straight ahead' : ROOMS[event.index].name);
+    if (event.type === 'room') showToast(event.index === 0 ? 'A duplicate blade lies straight ahead' : game.roomName);
     if (event.type === 'clear') { sound(3); showToast('Chamber cleared',2.1); }
     if (event.type === 'hit' || event.type === 'kill') {
       view.showImpact(event,now,event.source === 'pulse' ? (pulsePart++)*18 : 0);
