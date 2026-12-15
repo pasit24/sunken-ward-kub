@@ -1,0 +1,7 @@
+{
+  "buildCommand": "cd web-game && npm install && npm run build",
+  "outputDirectory": "web-game/dist",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
