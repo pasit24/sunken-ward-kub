@@ -1,36 +1,169 @@
 (function() {
-  if (!document.currentScript?.hasAttribute('data-legacy-combat')) return;
+  if (window.__hardcoreGuildAndActionV3) return;
+  window.__hardcoreGuildAndActionV3 = true;
 
-  // ป้องกัน HUD ซ้อนทับ 2 ชั้นหากรันอยู่ใน iframe (ให้แสดงเฉพาะชั้นเกมหลักหรือหน้าเดี่ยว)
-  if (window.__hardcoreActionClean) return;
-  window.__hardcoreActionClean = true;
-
-  // ดักจับ fetch('/api/...') กรณีเล่นบน Vercel ที่ไม่มี Backend Server รันอยู่ เพื่อไม่ให้เกมค้างหน้าโหลด
-  const origFetch = window.fetch;
-  window.fetch = async function(resource, init) {
-    try {
-      const res = await origFetch.apply(this, arguments);
-      if (!res.ok && typeof resource === 'string' && resource.includes('/api/')) {
-        return new Response(JSON.stringify({ ok: true, offlineFallback: true, runs: [], guild: [] }), {
-          status: 200, headers: { 'Content-Type': 'application/json' }
-        });
+  // =========================================================================
+  // 1. CLIENT-SIDE GUILD API MOCK (/api/*) FOR VERCEL STATIC DEPLOYMENT
+  //    ทำให้ปุ่ม Connect wallet ใน Guild Registrar, Auth Challenge/Verify,
+  //    Quest Board, Sigil Market และ Guild Forge ทำงานได้จริงบน Vercel
+  // =========================================================================
+  const STORAGE_KEY = 'sw_guild_mock_state_v1';
+  const defaultState = {
+    wallet: null,
+    chain: {
+      chainId: 25925,
+      chainName: 'Bitkub Chain Testnet',
+      rpcUrl: 'https://rpc-testnet.bitkubchain.io',
+      explorerUrl: 'https://testnet.kubscan.com'
+    },
+    economy: {
+      balance: '100000000000000000000', // 100 Marks (18 decimals)
+      upgrades: {}
+    },
+    runs: [
+      {
+        id: 'run-demo-01',
+        status: 'verified',
+        mode: 'deep-ward',
+        createdAt: new Date().toISOString(),
+        result: { marks: '25000000000000000000', questDay: true, rank: 'S' }
       }
-      return res;
-    } catch (err) {
-      if (typeof resource === 'string' && resource.includes('/api/')) {
-        return new Response(JSON.stringify({ ok: true, offlineFallback: true, runs: [], guild: [] }), {
-          status: 200, headers: { 'Content-Type': 'application/json' }
-        });
-      }
-      throw err;
-    }
+    ],
+    board: [
+      { id: 'q-1', title: 'Clear Deep Ward Wave I', reward: '25000000000000000000', active: true },
+      { id: 'q-2', title: 'Parry & Combo S-Rank Trial', reward: '50000000000000000000', active: true }
+    ],
+    market: [
+      { id: 1, name: 'Sigil of Abyssal Ward', holder: '0x000000000000000000000000000000000000dEaD', seller: '0x000000000000000000000000000000000000dEaD', price: '15000000000000000000' },
+      { id: 2, name: 'Sigil of Crimson Parry', holder: '0x000000000000000000000000000000000000dEaD', seller: '0x000000000000000000000000000000000000dEaD', price: '30000000000000000000' }
+    ],
+    sales: []
   };
 
-  // ถ้านี่คือหน้า Shell ครอบนอกสุดที่มี iframe ให้ปล่อยให้หน้าเกมด้านในเป็นตัวแสดง HUD แทน (กัน UI ซ้อนกัน 2 ชั้น)
-  if (document.querySelector('iframe[src*="/play"]') || document.querySelector('iframe[src*="Sunken-Ward"]')) {
+  function loadGuildState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      return { ...JSON.parse(JSON.stringify(defaultState)), ...JSON.parse(raw) };
+    } catch {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+  }
+
+  function saveGuildState(st) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch {}
+  }
+
+  function buildGuildPayload(st) {
+    return {
+      ok: true,
+      online: true,
+      wallet: st.wallet,
+      chain: st.chain,
+      economy: st.economy,
+      latest: st.runs,
+      runs: st.runs,
+      board: st.board,
+      market: st.market,
+      sales: st.sales
+    };
+  }
+
+  function jsonResponse(obj, status = 200) {
+    return new Response(JSON.stringify(obj), {
+      status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
+    const apiIdx = urlStr.indexOf('/api/');
+    if (apiIdx !== -1) {
+      const path = urlStr.slice(apiIdx + 5).split('?')[0];
+      let bodyObj = {};
+      try {
+        if (init && init.body) {
+          bodyObj = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
+        }
+      } catch {}
+
+      const st = loadGuildState();
+
+      if (path === 'auth/challenge') {
+        const nonce = 'sw-nonce-' + Date.now();
+        return jsonResponse({
+          ok: true,
+          nonce,
+          message: `Sign this message to enter The Sunken Ward Guild.\nWallet: ${bodyObj.wallet || st.wallet || ''}\nNonce: ${nonce}`
+        });
+      }
+
+      if (path === 'auth/verify') {
+        if (bodyObj.wallet || window.ethereum?.selectedAddress) {
+          st.wallet = bodyObj.wallet || window.ethereum.selectedAddress;
+        }
+        saveGuildState(st);
+        return jsonResponse({ ok: true, ...buildGuildPayload(st) });
+      }
+
+      if (path === 'auth/logout') {
+        st.wallet = null;
+        saveGuildState(st);
+        return jsonResponse({ ok: true, ...buildGuildPayload(st) });
+      }
+
+      if (path.startsWith('guild') || path.startsWith('state') || path === 'status' || path === 'me') {
+        if (!st.wallet && window.ethereum && window.ethereum.selectedAddress) {
+          st.wallet = window.ethereum.selectedAddress;
+          saveGuildState(st);
+        }
+        return jsonResponse(buildGuildPayload(st));
+      }
+
+      if (path.includes('claim') || path.includes('complete') || path.includes('run')) {
+        const rewardWei = BigInt('25000000000000000000');
+        const curBal = BigInt(st.economy.balance || '0');
+        st.economy.balance = (curBal + rewardWei).toString();
+        st.runs.unshift({
+          id: 'run-' + Date.now(),
+          status: 'verified',
+          mode: bodyObj.mode || 'deep-ward',
+          createdAt: new Date().toISOString(),
+          result: { marks: rewardWei.toString(), questDay: true, rank: 'S' }
+        });
+        saveGuildState(st);
+        return jsonResponse({ ok: true, claimed: true, ...buildGuildPayload(st) });
+      }
+
+      if (path.includes('buy') || path.includes('market') || path.includes('forge') || path.includes('upgrade')) {
+        if (bodyObj.id !== undefined) {
+          const item = st.market.find(m => Number(m.id) === Number(bodyObj.id));
+          if (item && st.wallet) {
+            const prevHolder = item.holder;
+            item.holder = st.wallet;
+            st.sales.unshift({ id: item.id, seller: prevHolder, buyer: st.wallet, price: item.price });
+          }
+        }
+        saveGuildState(st);
+        return jsonResponse({ ok: true, ...buildGuildPayload(st) });
+      }
+
+      return jsonResponse({ ok: true, ...buildGuildPayload(st) });
+    }
+
+    return origFetch(input, init);
+  };
+
+  // ป้องกันการสร้าง Action HUD ซ้ำซ้อนในหน้า Shell ที่มี iframe
+  if (document.querySelector('iframe[src*="/play"]') || document.querySelector('iframe[src*="/testnet"]') || document.querySelector('iframe[src*="Sunken-Ward"]')) {
     return;
   }
 
+  // =========================================================================
+  // 2. HIGH-OCTANE ACTION COMBAT LAYER (Combo Rank, Dash, Parry, Q/R/V, SFX)
+  // =========================================================================
   let audioCtx = null;
   let userInteracted = false;
   function unlockAudio() {
@@ -58,10 +191,9 @@
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.start(); osc.stop(audioCtx.currentTime + dur);
-    } catch(e) {}
+    } catch {}
   }
 
-  // Canvas VFX Overlay
   const vfxCanvas = document.createElement('canvas');
   vfxCanvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9997;';
   document.body.appendChild(vfxCanvas);
@@ -114,11 +246,9 @@
   function renderLoop() {
     ctx.clearRect(0, 0, vfxCanvas.width, vfxCanvas.height);
     if (flashAlpha > 0.01) {
-      ctx.fillStyle = flashColor;
-      ctx.globalAlpha = flashAlpha;
+      ctx.fillStyle = flashColor; ctx.globalAlpha = flashAlpha;
       ctx.fillRect(0, 0, vfxCanvas.width, vfxCanvas.height);
-      ctx.globalAlpha = 1;
-      flashAlpha *= 0.82;
+      ctx.globalAlpha = 1; flashAlpha *= 0.82;
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -133,10 +263,8 @@
       if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
       ctx.globalAlpha = ft.life;
       ctx.font = `900 ${ft.size}px 'Segoe UI', sans-serif`;
-      ctx.fillStyle = ft.color;
-      ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
-      ctx.fillText(ft.text, ft.x, ft.y);
-      ctx.shadowBlur = 0;
+      ctx.fillStyle = ft.color; ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+      ctx.fillText(ft.text, ft.x, ft.y); ctx.shadowBlur = 0;
     }
     ctx.globalAlpha = 1;
     requestAnimationFrame(renderLoop);
@@ -257,13 +385,10 @@
     if (enemyState === 'TELEGRAPH_FAST') {
       enemyState = 'STUNNED';
       dangerTele.textContent = '💥 PARRY RIPOSTE! ศัตรูติด STUN 3 วินาที!';
-      dangerTele.style.background = 'rgba(6, 95, 70, 0.96)';
-      dangerTele.style.borderColor = '#34d399';
+      dangerTele.style.background = 'rgba(6, 95, 70, 0.96)'; dangerTele.style.borderColor = '#34d399';
       flashColor = '#fde047'; flashAlpha = 0.4;
-      triggerShake(16, 280);
-      sfx(1200, 220, 'sawtooth', 0.3, 0.18);
-      spawnSlashVFX('#fde047', 40, 1.9);
-      addCombo(3, 320, 'PARRY RIPOSTE', '#fde047');
+      triggerShake(16, 280); sfx(1200, 220, 'sawtooth', 0.3, 0.18);
+      spawnSlashVFX('#fde047', 40, 1.9); addCombo(3, 320, 'PARRY RIPOSTE', '#fde047');
       setTimeout(() => { enemyState = 'IDLE'; dangerTele.style.display = 'none'; }, 3000);
     } else if (enemyState === 'TELEGRAPH_UNBLOCKABLE') {
       spawnDmgText('❌ ท่าแดงป้องกันไม่ได้! กด SPACE หลบ!', '#f43f5e', 20);
@@ -353,10 +478,8 @@
   }, 4800);
 
   window.addEventListener('keydown', (e) => {
-    // ไม่ดักคีย์ลัดหากกำลังพิมพ์ข้อความอยู่ในช่อง Input/Textarea ของเกมเพื่อน
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
     if (e.code === 'Space') { e.preventDefault(); doDash(); }
     if (e.code === 'KeyF') doParry();
     if (e.code === 'KeyQ') castSkill('Q');
