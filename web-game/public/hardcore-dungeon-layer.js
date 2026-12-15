@@ -1,4 +1,7 @@
 (function() {
+  // The Guild Hall and wallet shell already use the dungeon engine.
+  if (location.pathname !== '/Sunken-Ward-Arcade.html') return;
+
   if (window.__swCleanWalletCombatV5) return;
   window.__swCleanWalletCombatV5 = true;
 

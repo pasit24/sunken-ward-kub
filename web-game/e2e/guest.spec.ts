@@ -5,11 +5,16 @@ test('Guest starts at the site root, walks through the gate and returns to the g
   await expect(page.getByRole('heading',{name:'Guild Hall',exact:true})).toBeVisible()
   await expect(page.locator('#stage canvas')).toBeVisible()
   await expect(page.locator('iframe')).toHaveCount(0)
+  // Loading the standalone demo script by mistake must never start combat in the Hall.
+  await page.addScriptTag({url:'/hardcore-dungeon-layer.js'})
+  await expect(page.locator('#sw-action-dock, #sw-danger-telegraph')).toHaveCount(0)
+  await expect(page.locator('#timer')).toBeHidden()
   await page.keyboard.down('KeyW')
   try {
     await expect(page.getByText('The Breach',{exact:true})).toBeVisible({timeout:20_000})
   } finally { await page.keyboard.up('KeyW') }
   await expect(page.getByLabel('Automatic skill: Ward Pulse')).toBeVisible()
+  await expect(page.locator('#objective')).toHaveText(/\d+ enem(?:y remains|ies remain)/)
   await page.keyboard.press('Escape')
   await page.getByRole('button',{name:'Return to Guild Hall',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Guild Hall',exact:true})).toBeVisible()
