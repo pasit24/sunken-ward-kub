@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { encodeFunctionData, parseAbi, parseUnits, formatEther } from 'viem';
 import { Connection, PublicKey, Transaction, SystemProgram } from '@solana/web3.js';
-import { Wallet, ExternalLink, Flame, Shield, Coins, RefreshCw, Maximize2 } from 'lucide-react';
+import { Wallet, ExternalLink, Flame, Shield, Coins, RefreshCw, Maximize2, Sparkles, Trophy } from 'lucide-react';
 
 const SUNKEN_WARD_CONTRACT = '0xB6210E4BB411635f9bfE446C623098C1dE3A6FB2' as `0x${string}`;
 const USDT_KUB_ADDRESS = '0x7d984C24d2499D840eB3b7016077164e15E5faA6' as `0x${string}`;
@@ -24,7 +24,7 @@ export default function App() {
   const [totalChainRuns, setTotalChainRuns] = useState(0);
   const [liveScore, setLiveScore] = useState(0);
   const [liveFloor, setLiveFloor] = useState(1);
-  const [statusMsg, setStatusMsg] = useState('พร้อมเล่น Sunken Ward Arcade + KUB Chain Testnet');
+  const [statusMsg, setStatusMsg] = useState('⚔️ พร้อมลุยดันเจี้ยน Sunken Ward บนเครือข่าย Bitkub Chain');
   const [kubTxHash, setKubTxHash] = useState('');
   const [usdtTxHash, setUsdtTxHash] = useState('');
   const [solanaTxSig, setSolanaTxSig] = useState('');
@@ -210,73 +210,99 @@ export default function App() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: '#070a12', color: '#f1f5f9', fontFamily: 'monospace', overflow: 'hidden' }}>
-      <div style={{ background: '#0f172a', borderBottom: '1px solid #1e293b', padding: '8px 14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', zIndex: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontWeight: 900, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.95rem' }}>
-            <Flame size={16} color="#f97316" /> SUNKEN WARD ARCADE
-          </span>
-          <a href={`https://testnet.kubscan.com/address/${SUNKEN_WARD_CONTRACT}`} target="_blank" rel="noreferrer" style={{ fontSize: '0.72rem', color: '#94a3b8', textDecoration: 'underline' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: '#05070d', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif', overflow: 'hidden' }}>
+      <style>{`
+        .aaa-btn { transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.2); }
+        .aaa-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.12); }
+        .aaa-btn:active:not(:disabled) { transform: translateY(1px); }
+        .gold-glow { text-shadow: 0 0 12px rgba(251, 191, 36, 0.55); }
+        .kub-glow { text-shadow: 0 0 12px rgba(52, 211, 153, 0.55); }
+      `}</style>
+
+      {/* AAA Dark Fantasy RPG Top HUD */}
+      <div style={{ background: 'linear-gradient(180deg, #0f172a 0%, #090d16 100%)', borderBottom: '1px solid rgba(251, 191, 36, 0.28)', padding: '9px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', zIndex: 20, boxShadow: '0 6px 24px rgba(0,0,0,0.75)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', background: 'linear-gradient(135deg, rgba(251,191,36,0.16), rgba(249,115,22,0.08))', border: '1px solid rgba(251,191,36,0.4)', padding: '5px 11px', borderRadius: '8px' }}>
+            <Flame size={17} color="#fbbf24" />
+            <span style={{ fontWeight: 900, letterSpacing: '0.06em', color: '#fde68a', fontSize: '0.92rem' }}>SUNKEN WARD</span>
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, background: '#10b981', color: '#022c22', padding: '1px 6px', borderRadius: '4px' }}>KUB EDITION</span>
+          </div>
+
+          <a href={`https://testnet.kubscan.com/address/${SUNKEN_WARD_CONTRACT}`} target="_blank" rel="noreferrer" style={{ fontSize: '0.74rem', color: '#94a3b8', textDecoration: 'none', borderBottom: '1px dashed #475569' }}>
             Contract: 0xB621...6FB2
           </a>
-          <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Runs: {totalChainRuns} | Live: B{liveFloor} ({liveScore} pts) | Best: B{onChainBestFloor} ({onChainBestScore})</span>
-          <button onClick={() => refreshOnChainStats()} style={{ background: '#1e293b', border: 'none', color: '#cbd5e1', padding: '3px 6px', borderRadius: '4px', cursor: 'pointer' }} title="Refresh On-Chain Stats">
-            <RefreshCw size={12} />
-          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(15,23,42,0.9)', border: '1px solid #1e293b', padding: '4px 10px', borderRadius: '7px', fontSize: '0.75rem' }}>
+            <Trophy size={13} color="#fbbf24" />
+            <span style={{ color: '#cbd5e1' }}>Runs: <strong style={{ color: '#fff' }}>{totalChainRuns}</strong></span>
+            <span style={{ color: '#475569' }}>|</span>
+            <span style={{ color: '#38bdf8' }}>Live: <strong>B{liveFloor}</strong> ({liveScore} pts)</span>
+            <span style={{ color: '#475569' }}>|</span>
+            <span style={{ color: '#fbbf24' }}>Best: <strong>B{onChainBestFloor}</strong> ({onChainBestScore})</span>
+            <button onClick={() => refreshOnChainStats()} style={{ background: '#1e293b', border: 'none', color: '#cbd5e1', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', marginLeft: '2px' }} title="Refresh On-Chain Stats">
+              <RefreshCw size={11} />
+            </button>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-          <button onClick={() => callContractAction('SAVE_SCORE')} disabled={loadingTx} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Coins size={13} /> บันทึก & รับ $SWARD
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '7px' }}>
+          <button className="aaa-btn" onClick={() => callContractAction('SAVE_SCORE')} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', border: '1px solid #38bdf8', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Coins size={14} /> บันทึก & รับ $SWARD
           </button>
-          <button onClick={() => callContractAction('DURIAN_CHEST')} disabled={loadingTx} style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Shield size={13} /> เปิดหีบ Durian
+          <button className="aaa-btn" onClick={() => callContractAction('DURIAN_CHEST')} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #7c3aed, #5b21b6)', color: '#fff', border: '1px solid #a78bfa', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Sparkles size={14} /> เปิดหีบ Durian
           </button>
-          <button onClick={unlockVipRelicUSDT} disabled={loadingTx} style={{ background: '#059669', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
+          <button className="aaa-btn" onClick={unlockVipRelicUSDT} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', border: '1px solid #34d399', padding: '6px 11px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
             💵 USDT Relic
           </button>
-          <button onClick={mintSolanaSlayerBadge} disabled={loadingTx} style={{ background: '#9333ea', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
+          <button className="aaa-btn" onClick={mintSolanaSlayerBadge} disabled={loadingTx} style={{ background: 'linear-gradient(135deg, #9333ea, #6b21a8)', color: '#fff', border: '1px solid #c084fc', padding: '6px 11px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
             🟣 Solana Badge
           </button>
 
           {kubAddress && (
-            <span style={{ background: '#1e293b', padding: '5px 8px', borderRadius: '6px', fontSize: '0.74rem' }}>
-              <strong style={{ color: '#34d399' }}>{kubBalance} tKUB</strong> | <strong style={{ color: '#fbbf24' }}>{swardBalance} $SWARD</strong>
-            </span>
+            <div style={{ background: 'linear-gradient(135deg, #1e293b, #0f172a)', border: '1px solid rgba(251,191,36,0.45)', padding: '5px 11px', borderRadius: '8px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 0 15px rgba(251,191,36,0.12)' }}>
+              <span className="kub-glow" style={{ color: '#34d399', fontWeight: 900 }}>{kubBalance} tKUB</span>
+              <span style={{ color: '#475569' }}>|</span>
+              <span className="gold-glow" style={{ color: '#fbbf24', fontWeight: 900 }}>{Number(swardBalance).toLocaleString()} $SWARD</span>
+            </div>
           )}
 
-          <button onClick={connectKubWallet} style={{ background: kubAddress ? '#059669' : '#2563eb', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Wallet size={13} />
+          <button className="aaa-btn" onClick={connectKubWallet} style={{ background: kubAddress ? 'linear-gradient(135deg, #10b981, #059669)' : 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', border: '1px solid rgba(255,255,255,0.25)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Wallet size={14} />
             {kubAddress ? `${kubAddress.slice(0, 6)}...${kubAddress.slice(-4)}` : 'Connect KUB'}
           </button>
 
-          <a href="/Sunken-Ward-Arcade.html" target="_blank" rel="noreferrer" style={{ background: '#1e293b', color: '#cbd5e1', padding: '6px 8px', borderRadius: '6px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }} title="เปิดเกมเต็มจอแท็บใหม่">
-            <Maximize2 size={13} />
+          <a href="/Sunken-Ward-Arcade.html" target="_blank" rel="noreferrer" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', padding: '6px 8px', borderRadius: '8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', textDecoration: 'none' }} title="เปิดเกมเต็มจอแท็บใหม่">
+            <Maximize2 size={14} />
           </a>
         </div>
       </div>
 
-      <div style={{ background: '#090d16', borderBottom: '1px solid #1e293b', padding: '4px 14px', fontSize: '0.74rem', color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <span>{statusMsg}</span>
-        <div style={{ display: 'flex', gap: '12px' }}>
+      {/* Status & Explorer Bar */}
+      <div style={{ background: 'rgba(9, 13, 22, 0.96)', borderBottom: '1px solid #1e293b', padding: '5px 16px', fontSize: '0.75rem', color: '#e2e8f0', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <Shield size={13} color="#38bdf8" /> {statusMsg}
+        </span>
+        <div style={{ display: 'flex', gap: '14px', fontWeight: 700 }}>
           {kubTxHash && (
-            <a href={`https://testnet.kubscan.com/tx/${kubTxHash}`} target="_blank" rel="noreferrer" style={{ color: '#38bdf8' }}>
-              ✅ KUB Tx <ExternalLink size={11} style={{ display: 'inline' }} />
+            <a href={`https://testnet.kubscan.com/tx/${kubTxHash}`} target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'none' }}>
+              ✅ KUB Scan Tx <ExternalLink size={11} style={{ display: 'inline' }} />
             </a>
           )}
           {usdtTxHash && (
-            <a href={`https://testnet.kubscan.com/tx/${usdtTxHash}`} target="_blank" rel="noreferrer" style={{ color: '#34d399' }}>
+            <a href={`https://testnet.kubscan.com/tx/${usdtTxHash}`} target="_blank" rel="noreferrer" style={{ color: '#34d399', textDecoration: 'none' }}>
               ✅ USDT Tx <ExternalLink size={11} style={{ display: 'inline' }} />
             </a>
           )}
           {solanaTxSig && (
-            <a href={`https://explorer.solana.com/tx/${solanaTxSig}?cluster=devnet`} target="_blank" rel="noreferrer" style={{ color: '#c084fc' }}>
+            <a href={`https://explorer.solana.com/tx/${solanaTxSig}?cluster=devnet`} target="_blank" rel="noreferrer" style={{ color: '#c084fc', textDecoration: 'none' }}>
               ✅ Solana Tx <ExternalLink size={11} style={{ display: 'inline' }} />
             </a>
           )}
         </div>
       </div>
 
+      {/* Main 3D Arcade Canvas */}
       <iframe
         src="/Sunken-Ward-Arcade.html"
         title="Sunken Ward Arcade Game"
