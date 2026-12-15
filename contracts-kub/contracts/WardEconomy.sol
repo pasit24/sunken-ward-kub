@@ -28,7 +28,7 @@ contract WardEconomy is ERC20, Ownable2Step, EIP712 {
     bool public claimsPaused;
     mapping(bytes32 => bool) public claimed;
     mapping(address => mapping(uint32 => bool)) public dailyReward;
-    mapping(address => uint8) public upgrades;
+    mapping(address => uint16) public upgrades;
     mapping(address => uint256) public equipped;
     mapping(uint256 => Item) public items;
     uint256 public itemCount;
@@ -85,11 +85,18 @@ contract WardEconomy is ERC20, Ownable2Step, EIP712 {
         if (item == 1) return 175 ether;
         if (item == 2) return 150 ether;
         if (item == 3) return 100 ether;
+        if (item == 4) return 180 ether;
+        if (item == 5) return 120 ether;
+        if (item == 6) return 150 ether;
+        if (item == 7) return 175 ether;
+        if (item == 8) return 140 ether;
+        if (item == 9) return 180 ether;
+        if (item == 10) return 165 ether;
         revert("Unknown upgrade");
     }
     function buyUpgrade(uint8 item) external {
         uint256 price = upgradePrice(item);
-        uint8 mask = uint8(1 << item);
+        uint16 mask = uint16(1 << item);
         require(upgrades[msg.sender] & mask == 0,"Already owned");
         _burn(msg.sender,price);
         upgrades[msg.sender] |= mask;

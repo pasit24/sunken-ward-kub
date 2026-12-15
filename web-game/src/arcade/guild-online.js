@@ -189,17 +189,27 @@ export function createGuild(resume) {
     }
     const list = el('forge-items');
     list.replaceChildren();
+    const groups = new Map();
     for (const item of UPGRADE_CATALOG) {
+      if (!groups.has(item.kind)) {
+        const section = document.createElement('section');
+        const title = document.createElement('h3');
+        const items = document.createElement('ul');
+        title.textContent = item.kind;
+        section.append(title,items);
+        list.append(section);
+        groups.set(item.kind,items);
+      }
       const row = document.createElement('li');
       const owned = Boolean(ranks & (1 << item.id));
-      list.append(row);
+      groups.get(item.kind).append(row);
       const control = button(row,'',() => perform(async () => {
         await send('buyUpgrade',[item.id]);
         return item.name + ' confirmed';
       }),owned || !current?.chain?.contract || balance == null || BigInt(balance) < parseEther(String(item.price)));
       const label = document.createElement('span'), detail = document.createElement('small'), price = document.createElement('strong');
       label.textContent = item.name;
-      detail.textContent = item.kind + ' · ' + item.effect;
+      detail.textContent = item.effect;
       label.append(detail);
       price.textContent = owned ? 'Owned' : item.price + ' Marks';
       control.append(label,price);

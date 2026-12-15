@@ -224,3 +224,41 @@ test('old saved replays keep awarding experience on a kill', () => {
   assert.equal(current.xp,0);
   assert.ok(current.experienceOrbs.length > 0);
 });
+
+test('expanded Forge upgrades affect combat through the run snapshot', async () => {
+  const { FORGE_UPGRADE } = await import('../src/economy.ts');
+  const upgrades = [FORGE_UPGRADE.plating,FORGE_UPGRADE.medicine,FORGE_UPGRADE.steel,FORGE_UPGRADE.hilt,
+    FORGE_UPGRADE.reach,FORGE_UPGRADE.charm,FORGE_UPGRADE.focus].reduce((bits,id)=>bits | (1<<id),0);
+  const base = new Dungeon(options);
+  const upgraded = replayRun({version:REPLAY_VERSION,options:{...options,upgrades},inputs:[]});
+  assert.equal(upgraded.upgrades,upgrades);
+  for (const id of ['blade','cleaver','rapier','moonbrand'] as const) {
+    const baseline = base.weaponStats({id,tier:0});
+    const forged = upgraded.weaponStats({id,tier:0});
+    assert.equal(forged.power,baseline.power+4);
+    assert.equal(forged.delay,baseline.delay*.9);
+    assert.equal(forged.reach,baseline.reach+.30);
+  }
+  for (const game of [base,upgraded]) {
+    const target = game.enemies[0];
+    target.hp=80;
+    Object.assign(target,{x:game.player.x,z:game.player.z-1,wind:.01});
+    game.updateEnemy(target,.02);
+    game.autoCastPulse();
+    game.player.hp=50;
+    game.drop('heal',0,game.player.x,game.player.z);
+    game.collect();
+  }
+  assert.equal(base.enemies[0].hp,49);
+  assert.equal(upgraded.enemies[0].hp,41);
+  assert.equal(upgraded.pulse,8);
+  assert.equal(upgraded.player.hp,82);
+  assert.equal(base.player.hp,74);
+  const guarded = upgraded.enemies[0];
+  guarded.wind=.01;
+  upgraded.updateEnemy(guarded,.02);
+  const unguarded = base.enemies[0];
+  unguarded.wind=.01;
+  base.updateEnemy(unguarded,.02);
+  assert.equal(82-upgraded.player.hp,74-base.player.hp-2);
+});

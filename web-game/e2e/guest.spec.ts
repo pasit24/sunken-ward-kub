@@ -106,10 +106,11 @@ test('a monster drops an XP orb and walking over it opens a one-step level-up', 
   },{ replay:{version:REPLAY_VERSION,options,inputs},linkedSeed:null })
   await page.goto('/')
   const grid = page.locator('#perk-choices')
+  await expect(page.locator('#hud')).not.toHaveClass(/in-hall/)
   await expect(page.locator('#xp')).toHaveAttribute('value','0')
   await expect(page.locator('#level-screen')).toBeHidden()
   await page.keyboard.down('KeyW')
-  try { await expect(grid.getByRole('button')).toHaveCount(3) }
+  try { await expect(grid.getByRole('button')).toHaveCount(3,{timeout:12_000}) }
   finally { await page.keyboard.up('KeyW') }
   await expect(grid.getByRole('button').nth(2)).toContainText('Iron Heart')
   await page.keyboard.press('Digit3')

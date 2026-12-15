@@ -4,6 +4,7 @@ import { newSeed, normalizeSeed, rollCache,streamRoll } from './loot.ts';
 import type { Weapon, WeaponId } from './loot.ts';
 import { chestCards,CURSE_COST,floorChests,SPELLS } from './rewards.ts';
 import type { Card,Chest,SpellId,StatusId } from './rewards.ts';
+import { FORGE_UPGRADE,FORGE_UPGRADE_MASK } from './economy.ts';
 
 export const TIERS = ['Common', 'Uncommon', 'Rare', 'Legendary'];
 export const ARMS = {
@@ -109,10 +110,10 @@ export class Dungeon {
     this.experienceOnKill = experienceOnKill;
     this.seed = normalizeSeed(seed) ?? newSeed();
     this.deep = deep;
-    this.upgrades = upgrades & 15;
-    this.moveSpeed = (boots ? 4.51 : 4.1) + ((this.upgrades & 8) ? .3 : 0);
-    this.pulseCooldown = charm ? 8 : 10;
-    const maxHp = vest || (this.upgrades & 1) ? 120 : 100;
+    this.upgrades = upgrades & FORGE_UPGRADE_MASK;
+    this.moveSpeed = (boots ? 4.51 : 4.1) + (this.hasUpgrade(FORGE_UPGRADE.movement) ? .3 : 0);
+    this.pulseCooldown = charm || this.hasUpgrade(FORGE_UPGRADE.charm) ? 8 : 10;
+    const maxHp = vest || this.hasUpgrade(FORGE_UPGRADE.vest) ? 120 : 100;
     this.player = { x:0,z:6.25,yaw:0,pitch:0,hp:maxHp,maxHp };
     this.enterRoom(0);
   }
@@ -169,9 +170,16 @@ export class Dungeon {
     return this.cleared > index && (!this.deep || index !== 0 || this.hasGateKey);
   }
 
+  private hasUpgrade(id:number) {
+    return (this.upgrades & (1 << id)) !== 0;
+  }
+
   weaponStats(item:Weapon) {
     const result=stats(item);
-    if ((this.upgrades & 2) && item.id==='cleaver') result.power+=5;
+    if (this.hasUpgrade(FORGE_UPGRADE.cleaver) && item.id==='cleaver') result.power+=5;
+    if (this.hasUpgrade(FORGE_UPGRADE.steel)) result.power+=4;
+    if (this.hasUpgrade(FORGE_UPGRADE.hilt)) result.delay*=.9;
+    if (this.hasUpgrade(FORGE_UPGRADE.reach)) result.reach+=.30;
     return result;
   }
 
@@ -353,7 +361,7 @@ export class Dungeon {
     for (const enemy of targets) {
       enemy.wind = 0;
       enemy.rest = .5;
-      this.strike(enemy,31 + this.perks.pulse * 10,'pulse');
+      this.strike(enemy,31 + this.perks.pulse * 10 + (this.hasUpgrade(FORGE_UPGRADE.focus) ? 8 : 0),'pulse');
     }
   }
 
@@ -518,7 +526,8 @@ export class Dungeon {
       if (item.id === 'heal') {
         if (this.player.hp < this.player.maxHp) {
           const before = this.player.hp;
-          this.player.hp = Math.min(this.player.maxHp, before + 24);
+          const healing = this.hasUpgrade(FORGE_UPGRADE.medicine) ? 32 : 24;
+          this.player.hp = Math.min(this.player.maxHp,before+healing);
           this.loot = this.loot.filter(entry => entry !== item);
           this.events.push({ type: 'heal', amount:this.player.hp - before });
         }
@@ -562,12 +571,13 @@ export class Dungeon {
       enemy.wind = Math.max(0, enemy.wind - dt);
       if (enemy.wind === 0) {
         if (distance <= config.reach + .22 && canHit()) {
-          let damage = Math.max(1,config.damage - this.defenseBonus);
+          const plating = this.hasUpgrade(FORGE_UPGRADE.plating) ? 2 : 0;
+          let damage = Math.max(1,config.damage - this.defenseBonus - plating);
           if (this.classId === 'vanguard' && this.classCooldown === 0) {
             this.classCooldown = 4;
             damage = Math.max(1,Math.ceil(damage*.55) - 3*(this.mastery.bulwark ?? 0));
             this.events.push({type:'classSkill',name:'Guard Counter'});
-            this.strike(enemy,17 + 4*(this.mastery.riposte ?? 0) + ((this.upgrades & 4) ? 6 : 0),'counter');
+            this.strike(enemy,17 + 4*(this.mastery.riposte ?? 0) + (this.hasUpgrade(FORGE_UPGRADE.vanguard) ? 6 : 0),'counter');
           }
           this.player.hp = Math.max(0,this.player.hp-damage);
           if (enemy.type === 'treant') this.snared=1.15;

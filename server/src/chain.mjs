@@ -1,6 +1,6 @@
-import { createPublicClient,defineChain,getAddress,http,isAddress,parseAbi,verifyMessage } from 'viem';
+import { createPublicClient,defineChain,getAddress,http,isAddress,parseAbi,parseEther,verifyMessage } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { CLAIM_TYPES,ECONOMY_SIGNATURES } from '../../packages/game-core/src/economy.ts';
+import { CLAIM_TYPES,ECONOMY_SIGNATURES,FORGE_UPGRADE,UPGRADE_CATALOG } from '../../packages/game-core/src/economy.ts';
 const abi = parseAbi(ECONOMY_SIGNATURES);
 
 export async function configureChain({chainId=25925,rpc, contract, signingKey} = {}) {
@@ -16,6 +16,11 @@ export async function configureChain({chainId=25925,rpc, contract, signingKey} =
   if (client && await client.getChainId() !== chainId) throw new Error('Economy RPC is on a different chain');
   const signer=signingKey ? privateKeyToAccount(signingKey) : null;
   const read=(functionName,args=[])=>client.readContract({address:contract,abi,functionName,args});
+  if (contract) {
+    const newest = UPGRADE_CATALOG.find(item=>item.id===FORGE_UPGRADE.focus);
+    const price = await read('upgradePrice',[newest.id]).catch(()=>null);
+    if (price !== parseEther(String(newest.price))) throw new Error('Deploy the WardEconomy contract with the expanded Forge catalog');
+  }
   if (signer && getAddress(await read('rewardSigner')) !== signer.address) throw new Error('Configured reward signer does not match the contract');
   const cache = new Map();
   const summary = async (wallet,force=false)=>{

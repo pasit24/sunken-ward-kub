@@ -185,7 +185,7 @@ progress::-webkit-progress-value{background:#df7461}
 .station-window h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#d6ca9b;border-top:1px solid var(--line);padding:.58rem 0 0;margin:.75rem 0 .18rem}
 .station-window label{display:block;margin:0 0 .46rem;color:var(--paper)}
 .station-window a{color:var(--amber)}
-.station-window #forge-items{padding:0;margin:0;list-style:none;display:grid;gap:6px}
+.station-window #forge-items ul{padding:0;margin:0;list-style:none;display:grid;gap:6px}
 .station-window #forge-items button{width:100%}
 .station-window #forge-items small{font-size:.72rem;display:block;margin-top:2px;color:var(--muted);font-weight:500}
 .station-window #hub-notice{margin:.68rem 0 0}

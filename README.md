@@ -6,7 +6,7 @@ A first-person voxel dungeon game with automatic combat. The main site enters th
 - [Game design](docs/GAME_CONCEPT_DESIGN.md)
 - [Existing public deployment](https://sunken-ward-kub.vercel.app/) may still serve an earlier Testnet build. Local changes here require deployment to update that URL.
 
-The legacy demo references the existing [KUB Testnet contract](https://testnet.kubscan.com/address/0xB6210E4BB411635f9bfE446C623098C1dE3A6FB2). Guest scores in the current game cannot mint tokens. The Guild API verifies member runs. Marks and the market require a configured WardEconomy deployment.
+The legacy demo references the existing [KUB Testnet contract](https://testnet.kubscan.com/address/0xB6210E4BB411635f9bfE446C623098C1dE3A6FB2). Guest scores in the current game cannot mint tokens. The Guild API verifies member runs. The Forge has 11 permanent upgrades across Survival, Weapons and Ward & Travel. Spending Marks and using the market require a configured WardEconomy deployment.
 
 ## Play and verify locally
 

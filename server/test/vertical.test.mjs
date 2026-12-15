@@ -9,7 +9,7 @@ import { createPublicClient,createWalletClient,defineChain,http,parseAbi,parseEt
 import { generatePrivateKey,mnemonicToAccount,privateKeyToAccount } from 'viem/accounts';
 import { Dungeon } from '../../packages/game-core/src/dungeon.ts';
 import { applyRunInput } from '../../packages/game-core/src/replay.ts';
-import { ECONOMY_SIGNATURES } from '../../packages/game-core/src/economy.ts';
+import { ECONOMY_SIGNATURES,FORGE_UPGRADE,UPGRADE_CATALOG } from '../../packages/game-core/src/economy.ts';
 import { makeApi } from '../src/app.mjs';
 import { configureChain } from '../src/chain.mjs';
 import { openDatabase } from '../src/db.mjs';
@@ -179,6 +179,13 @@ test('verified input replay, wallet ownership, recovery, quest and market flow',
   const listing=(await guest('market')).items.find(item=>item.id==='1');
   await transaction(1,'buyItem',[1n,listing.holder,BigInt(listing.price)]);
   await transaction(1,'equipSigil',[1n]);
+  await transaction(1,'buyUpgrade',[FORGE_UPGRADE.focus]);
+  const expanded=await buyer('runs',{mode:'ward'},201);
+  assert.equal(expanded.options.upgrades,1<<FORGE_UPGRADE.focus);
+  assert.equal(new Dungeon(expanded.options).upgrades,1<<FORGE_UPGRADE.focus);
+  const focus=UPGRADE_CATALOG.find(item=>item.id===FORGE_UPGRADE.focus);
+  assert.equal((await buyer('profile?fresh')).economy.balance,
+    parseEther(String(deep.result.marks-45-focus.price)).toString());
   const market=await guest('market');
   assert.equal(market.items.find(item=>item.id==='1').holder,players[1].address);
   assert.equal(market.sales[0].price,parseEther('45').toString());
