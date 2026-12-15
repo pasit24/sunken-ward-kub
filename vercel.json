@@ -2,6 +2,9 @@
   "buildCommand": "cd web-game && npm install && npm run build",
   "outputDirectory": "web-game/dist",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/play", "destination": "/play/index.html" },
+    { "source": "/play/(.*)", "destination": "/play/index.html" },
+    { "source": "/testnet", "destination": "/testnet/index.html" },
+    { "source": "/testnet/(.*)", "destination": "/testnet/index.html" }
   ]
 }
